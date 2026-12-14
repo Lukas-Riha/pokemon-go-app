@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs><linearGradient id="duha" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#ff5fa8"/><stop offset=".28" stop-color="#ffc83d"/><stop offset=".5" stop-color="#4fd96b"/><stop offset=".72" stop-color="#25c7d9"/><stop offset="1" stop-color="#5a6bff"/>
+  </linearGradient></defs>
+  <path d="M10.75 1.2C2.88 5.66 6.77 10.96 9.49 14.76 11.78 17.96 12.36 19.89 13.25 22.8 21.12 18.34 17.23 13.04 14.51 9.24 12.22 6.04 11.64 4.11 10.75 1.2Z" fill="url(#duha)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/>
+  <path d="M6.24 6.3L14.26 8.9L12.5 6.02L7.12 4.27Z M7.49 11.74L17.68 15.05L16.51 12.26L6.32 8.95Z M11.5 17.98L16.88 19.73L17.76 17.7L9.74 15.1Z" fill="#10143a" opacity=".85"/>
+</svg>
