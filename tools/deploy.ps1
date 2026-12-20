@@ -123,11 +123,26 @@ if ($LASTEXITCODE -ne 0) { "  (nepodarilo se stahnout, jedu s tim, co je v data/
 & $python (Join-Path $root "tools\verze.py") "--povysit"
 if ($LASTEXITCODE -ne 0) { throw "verze.py selhal - nic se nekopirovalo." }
 
+# Engine se behem nasazeni prepise: zapece se do nej vzhledova vrstva.
+# Pred tim si ho odlozime stranou a na konci ho vratime. DRIV se vracel
+# pres `git checkout`, jenze ten vrati posledni ZACOMMITOVANOU verzi —
+# a protoze se tady bezne necommituje, vzal s sebou i praci, ktera
+# commitnuta nebyla (30. 11. 2026, tyden zmen).
+$engineKopie = Join-Path $root "zalohy\engine_pred_nasazenim.html"
+if (Test-Path $engineKopie) {
+    # Minuly beh spadl drive, nez engine vratil. Vratime ho ted, at se
+    # do nej vzhledova vrstva nezapece podruhe.
+    Write-Host "Z minuleho behu zbyla kopie enginu - vracim ji." -ForegroundColor Yellow
+    Copy-Item $engineKopie $appSrc -Force
+    Remove-Item $engineKopie -Force
+}
+Copy-Item $appSrc $engineKopie -Force
+
 "Zapékám data do appky..."
 
 # --vzhled = produkce se vzhledovou vrstvou (GO Atlas). Bez nej by se
 # nasadila appka ve starem vzhledu, protoze sloty pro CSS a JS zustanou
-# prazdne. Po nasazeni se engine vraci pres `git checkout` (viz konec
+# prazdne. Po nasazeni se engine vraci z odlozene kopie (viz konec
 # skriptu) - vpichovane mustky nejdou aplikovat dvakrat.
 & $python (Join-Path $root "tools\sync_reference.py") "--vzhled"
 
@@ -357,14 +372,13 @@ try {
       # Pages servirujou jen koren vetve nebo /docs; obsah publish/ se proto
       # posila jako koren vetve gh-pages.
       #
-      # Pres cmd schvalne: git sype prubeh pushe i radek „To <url>" na stderr
-      # a PowerShell 5.1 z kazdeho takoveho radku dela NativeCommandError,
-      # takze skript koncil chybou i po uspesnem odeslani. `-q` to neumlci,
-      # protoze hlaska jde z vnitrniho git push. cmd si stderr slouci sam,
-      # navratovy kod projde beze zmeny a o vysledku rozhoduje on.
-      cmd /c "git subtree push --prefix publish origin gh-pages 2>&1"
-      if ($LASTEXITCODE -ne 0) { throw "git subtree push spadl" }
-      Write-Host "Pages: odeslano (vetev gh-pages)"
+      # Neposila se `git subtree push`: po prvnim commitu z cloudu (obnova
+      # akci bez zapnuteho PC) by koncil chybou non-fast-forward a nasazeni
+      # by se zaseklo. pages_odeslat.py prida commit nad aktualni konec vetve
+      # a events.json nechava novejsi z obou. Vystup dela python sam, git ho
+      # nesype na stderr, takze zadny NativeCommandError.
+      & $python (Join-Path $root "tools\pages_odeslat.py") --vse
+      if ($LASTEXITCODE -ne 0) { throw "odeslani na gh-pages spadlo" }
     }
   }
 } finally { Pop-Location }
@@ -386,12 +400,13 @@ Write-Host "Zalohy tam nepatri - ty zustavaji na disku jako soukroma historie."
 # vrstvu a vpichl funkcni mustky; ty nejdou aplikovat dvakrat, takze bez
 # tohohle kroku by dalsi build skoncil na "Missing Atlas integration point".
 Write-Host ""
-Write-Host "Vracim engine do puvodniho stavu (git checkout)..."
-& git -C $root checkout -- "web-app/pokemon_tracker_app.html"
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "POZOR: engine se nepodarilo vratit. Udelej rucne:" -ForegroundColor Yellow
-    Write-Host "  git checkout -- web-app/pokemon_tracker_app.html" -ForegroundColor Yellow
-} else {
+Write-Host "Vracim engine do puvodniho stavu (z kopie)..."
+if (Test-Path $engineKopie) {
+    Copy-Item $engineKopie $appSrc -Force
+    Remove-Item $engineKopie -Force
     Write-Host "Engine vracen."
+} else {
+    Write-Host "POZOR: kopie enginu chybi. Vrat ho rucne ze zalohy:" -ForegroundColor Yellow
+    Write-Host "  zalohy\<datum_cas>\pokemon_tracker_app.html" -ForegroundColor Yellow
 }
 

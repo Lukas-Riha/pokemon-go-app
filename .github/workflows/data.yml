@@ -4,9 +4,10 @@
 # PvP ligy z PvPoke, žebříček Max Battle a raidy a gymy z Pokémon GO Hubu,
 # Team GO Rocket), projede audit dat a výsledek uloží do větve `data-obnova`.
 #
-# Do `main` ani do produkce tahle úloha nesahá. Počítač si čerstvá data převezme
-# sám (tools/prevzit_z_cloudu.py), jakmile je zapnutý. Zámek produkce
-# (PRODUKCE_ZAMCENA.txt) se tím neobchází: appka se nenasazuje.
+# Do `main` tahle úloha nesahá. Počítač si čerstvá data převezme sám
+# (tools/prevzit_z_cloudu.py), jakmile je zapnutý. Do produkce (GitHub Pages)
+# posílá JEN rozpis akcí `events.json`, který si appka bere vedle sebe; appka
+# samotná se nenasazuje, takže zámek produkce (PRODUKCE_ZAMCENA.txt) zůstává.
 #
 # Jeden zdroj, který se nepodaří stáhnout, ostatní nezastaví — jeho soubor
 # zůstane z minulé obnovy a v hlášení úlohy je to vidět. Rozbitá data
@@ -126,3 +127,14 @@ jobs:
           git commit -q -m "Data z cloudu $(date -u +'%Y-%m-%d %H:%M') UTC"
           git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data-obnova
           echo "Uloženo do větve data-obnova."
+
+      # Čerstvé akce jdou rovnou i do produkční appky: ta si `events.json`
+      # bere vedle sebe a kalendář se jím přepíše. Posílá se JEN tenhle soubor
+      # (nic jiného na Pages se nemění), jako commit nad aktuální konec větve
+      # gh-pages, takže se s počítačem nezablokuje. Až po uložení dat výše:
+      # kdyby tohle selhalo, úloha zčervená, ale data z cloudu zůstanou.
+      - name: Akce do produkce (GitHub Pages)
+        if: steps.akce.outcome == 'success'
+        env:
+          PAGES_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: python tools/pages_odeslat.py --akce data/events.json

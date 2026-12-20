@@ -134,25 +134,14 @@ def main():
         print("--nahlas: nic se neposila")
         return 0
 
-    # Do gh-pages jde JEN tenhle soubor. `git subtree push` potrebuje, aby
-    # obsah publish/ byl zacommitovany, takze se commituje — ale nic jineho
-    # nez events.json se nestaguje a na vetev origin se nic netlaci.
-    kod, vystup = spust(["git", "add", "publish/events.json"])
+    # Do gh-pages jde JEN tenhle soubor, jako commit nad aktualni konec vetve
+    # (tools/pages_odeslat.py). Stejne to umi cloud, ktery akce obnovuje i bez
+    # zapnuteho PC, takze se oba pri publikovani nezablokuji. Na main se nic
+    # neposila. Starsi rozpis novejsi na Pages neprepise.
+    kod, vystup = spust([sys.executable, "tools/pages_odeslat.py", "--akce"])
     if kod != 0:
-        zprava("CHYBA: git add spadl"); print(vystup[-800:]); return 1
-    kod, _ = spust(["git", "diff", "--cached", "--quiet"])
-    if kod == 0:
-        zprava("publish/events.json se nezmenil, neposilam")
-        return 0
-    kod, vystup = spust(["git", "commit", "-q", "-m",
-                         "akce " + datetime.now().strftime("%Y-%m-%d")])
-    if kod != 0:
-        zprava("CHYBA: git commit spadl"); print(vystup[-800:]); return 1
-    kod, vystup = spust(["git", "subtree", "push", "--prefix", "publish",
-                         "origin", "gh-pages"])
-    if kod != 0:
-        zprava("CHYBA: git subtree push spadl"); print(vystup[-1200:]); return 1
-    zprava("odeslano na gh-pages")
+        zprava("CHYBA: odeslani na gh-pages spadlo"); print(vystup[-1200:]); return 1
+    zprava("gh-pages: " + (vystup.strip().splitlines() or ["odeslano"])[-1])
     return 0
 
 

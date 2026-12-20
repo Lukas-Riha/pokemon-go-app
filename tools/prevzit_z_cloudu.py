@@ -51,6 +51,10 @@ SKRIPTY_CLOUDU = ["tools/build_events.py", "tools/build_meta.py", "tools/build_d
 # doby se jeho výsledek bere jako čerstvý a vlastní stahování se dá vynechat.
 CERSTVE_HODIN = 20
 
+# Úloha běží přes pythonw (bez okna). Podproces bez tohohle příznaku by si
+# otevřel vlastní okno konzole a při každém spuštění by na plochu blikla.
+BEZ_OKNA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 def zapis(text):
     radek = "%s  %s" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), text)
@@ -68,7 +72,8 @@ def zapis(text):
 
 
 def git(*args, timeout=120):
-    h = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, timeout=timeout)
+    h = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, timeout=timeout,
+                       creationflags=BEZ_OKNA)
     return h.returncode, h.stdout.decode("utf-8", errors="replace")
 
 
@@ -92,7 +97,7 @@ def nocni_uloha_bezi():
         h = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              "(Get-ScheduledTask -TaskName '%s' -ErrorAction SilentlyContinue).State" % NOCNI_ULOHA],
-            capture_output=True, timeout=60)
+            capture_output=True, timeout=60, creationflags=BEZ_OKNA)
         return h.stdout.decode("utf-8", errors="replace").strip() == "Running"
     except (OSError, subprocess.SubprocessError):
         return False
@@ -172,7 +177,8 @@ def skripty_nesedi():
 
 
 def spust(prikaz, timeout=900):
-    h = subprocess.run(prikaz, cwd=str(ROOT), capture_output=True, timeout=timeout)
+    h = subprocess.run(prikaz, cwd=str(ROOT), capture_output=True, timeout=timeout,
+                       creationflags=BEZ_OKNA)
     return h.returncode, (h.stdout + h.stderr).decode("utf-8", errors="replace")
 
 
