@@ -53,6 +53,10 @@ TYPY = ["Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug",
 MIN_TYPU = 15
 MIN_RADKU_TYP = 50
 MIN_GYM = 150
+# Do kolikátého místa se zapéká i sestava a čísla. Hub sám stránkuje po
+# padesáti a dál už nikdo nekouká; celý žebříček zůstává (pořadí a známka),
+# jen bez sestavy.
+SESTAV_DO = 50
 
 # Slova, která v názvu formy nic neurčují — klíče v pokédexu je nemají
 # („Average size" → `average`, „Galarian Standard Mode" → `galarianstandard`,
@@ -100,6 +104,17 @@ POLE_JMENO = re.compile(r'\\"name\\":\\"(.*?)\\"')
 POLE_TIER = re.compile(r'\\"tier\\":\\"([A-Z]{1,2})\\"')
 POLE_REL = re.compile(r'\\"relativeScore\\":([0-9.]+)')
 POLE_SCORE = re.compile(r'\\"score\\":([0-9.]+)')
+# Sestava a čísla, ze kterých Hub pořadí počítá. `isLegacy` je hvězdička
+# u útoku: bez Elite TM nebo akce ho druh nedostane.
+POLE_QM = re.compile(r'\\"qm\\":\{[^}]*?\\"name\\":\\"(.*?)\\"[^}]*?\\"isLegacy\\":(\d)')
+POLE_CM = re.compile(r'\\"cm\\":\{[^}]*?\\"name\\":\\"(.*?)\\"[^}]*?\\"isLegacy\\":(\d)')
+# Tentýž útok se ve stránce nepíše dvakrát: druhý výskyt je odkaz na dřívější
+# řádek (`"qm":"$...attackers:0:qm"`). Bez rozpletení by Zamazenta zůstala
+# bez rychlého útoku, přestože ho Hub uvádí.
+ODKAZ_QM = re.compile(r'\\"qm\\":\\"\$[^"\\]*?attackers:(\d+):qm')
+ODKAZ_CM = re.compile(r'\\"cm\\":\\"\$[^"\\]*?attackers:(\d+):cm')
+POLE_DPS = re.compile(r'\\"dps\\":([0-9.]+)')
+POLE_TDO = re.compile(r'\\"tdo\\":([0-9.]+)')
 
 
 def zaznamy(html, klic_poradi):
@@ -118,18 +133,47 @@ def zaznamy(html, klic_poradi):
             continue
         rel = POLE_REL.search(telo)
         sc = POLE_SCORE.search(telo)
+        qm = POLE_QM.search(telo)
+        cm = POLE_CM.search(telo)
+        dps = POLE_DPS.search(telo)
+        tdo = POLE_TDO.search(telo)
+        odkazQm = None if qm else ODKAZ_QM.search(telo)
+        odkazCm = None if cm else ODKAZ_CM.search(telo)
         out.append({
             "poradi": int(m.group(1)),
             "jmeno": jm.group(1),
             "znamka": tier.group(1),
             "podil": round(float(rel.group(1)), 1) if rel else None,
-            "skore": float(sc.group(1)) if sc else None,
+            "skore": round(float(sc.group(1)), 2) if sc else None,
+            "rychly": qm.group(1) if qm else "",
+            "nabity": cm.group(1) if cm else "",
+            "elitni": ((1 if qm and qm.group(2) != "0" else 0)
+                       + (2 if cm and cm.group(2) != "0" else 0)),
+            "dps": round(float(dps.group(1)), 1) if dps else None,
+            "tdo": round(float(tdo.group(1))) if tdo else None,
+            "_qmOdkaz": int(odkazQm.group(1)) if odkazQm else None,
+            "_cmOdkaz": int(odkazCm.group(1)) if odkazCm else None,
         })
     # Tentýž žebříček je ve stránce i v tabulce; duplicity podle pořadí pryč.
     videno = {}
     for z in out:
         videno.setdefault(z["poradi"], z)
-    return [videno[k] for k in sorted(videno)]
+    radky = [videno[k] for k in sorted(videno)]
+    # Rozplést odkazy na útoky dřívějších řádků. Index je nultý v celém
+    # seznamu, tedy pořadí mínus jedna.
+    for z in radky:
+        for pole, odkaz, priznak in (("rychly", "_qmOdkaz", 1),
+                                     ("nabity", "_cmOdkaz", 2)):
+            i = z.pop(odkaz, None)
+            if i is None:
+                continue
+            zdroj = videno.get(i + 1)
+            if not zdroj:
+                continue
+            z[pole] = zdroj[pole]
+            if zdroj["elitni"] & priznak:
+                z["elitni"] |= priznak
+    return radky
 
 
 class Prekladac(object):
@@ -263,13 +307,28 @@ def main():
     # Překlad jmen na klíče. Řádek, který se přeložit nedá, se zahazuje —
     # appka by s ním stejně neuměla nic udělat a tiše by lhal.
     def preved(seznam, s_podilem):
+        """Řádky žebříčku; u špičky i sestava a čísla.
+
+        Sestava a eDPS/DPS/TDO se zapékají jen pro prvních `SESTAV_DO` míst
+        každého typu: dál do žebříčku nikdo nekouká a appka by zbytečně
+        ztloustla o stovky kilobajtů.
+        """
         ven = []
         for z in seznam:
             klic, forma = prek.preloz(z["jmeno"])
             if not klic:
+                # Druh, který appka nezná (Mega Clefable, Mega Chandelure —
+                # nemá je ani GAME_MASTER, ani pvpoke). Dřív řádek vypadl
+                # a v pořadí po něm zůstala díra: Ghost začínal #2.
+                # Zůstává bez klíče, appka ho ukáže jako neznámý.
+                ven.append([z["poradi"], "", z["jmeno"], z["znamka"],
+                            z["podil"] if s_podilem else z["skore"]])
                 continue
             radek = [z["poradi"], klic, forma, z["znamka"]]
             radek.append(z["podil"] if s_podilem else z["skore"])
+            if len(ven) < SESTAV_DO and (z.get("rychly") or z.get("nabity")):
+                radek.append([z["rychly"], z["nabity"], z["elitni"],
+                              z["skore"], z["dps"], z["tdo"]])
             ven.append(radek)
         return ven
 
@@ -282,8 +341,10 @@ def main():
             "zdroj_gym": URL_GYM,
             "staženo": date.today().isoformat(),
             "model": "Pořadí i známku (SS…F) počítá Pokémon GO Hub, ne appka.",
-            "schema": "typ -> [[pořadí, klíč druhu, forma, známka, % špičky]]; "
-                      "u gymu je poslední skóre (HP×Obrana), ne procento",
+            "schema": "typ -> [[pořadí, klíč druhu, forma, známka, % špičky, "
+                      "[rychlý, nabitý, elitní (1=rychlý, 2=nabitý, 3=oba), eDPS, "
+                      "DPS, TDO]]]; šesté pole mají jen první řádky každého typu; "
+                      "u gymu je páté pole skóre (HP×Obrana), ne procento",
             "pozn": "Regeneruj přes: python tools/build_hub.py --refresh",
         },
         "typy": out_typy,

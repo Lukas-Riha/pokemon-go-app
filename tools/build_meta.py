@@ -296,7 +296,7 @@ CUP_TOP = 60
 CUP_VYPLN = {"cup", "league", "edition", "go", "pokemon", "the", "series"}
 # Cupy, jejichž název v rozpisu se do názvu formátu netrefí ani po slovech.
 CUP_RUCNE = {"laic": "laic2027", "ciaic": "ciaic2027", "eulic": "eulic2027",
-             "nalic": "nalic2027", "worlds": "worlds2027"}
+             "euic": "euic2027", "nalic": "nalic2027", "worlds": "worlds2027"}
 # Ligy bez omezení: když rozpis ukáže „Great League", žádný cup to není.
 CUP_ZAKLADNI = {"great", "ultra", "master", "little"}
 LIGA_PRO_CP = {500: "little", 1500: "great", 2500: "ultra", 10000: "master"}

@@ -7,6 +7,11 @@ musí platit vždycky — ne jen dnes.
 
 Spuštění:  python tools/audit_data.py
 Návratový kód 1 = něco neplatí.
+
+S `--bez-enginu` se přeskočí kontroly, které čtou appku (web-app/): cloudová
+obnova dat na GitHubu má jen její starší, zveřejněnou kopii a ta by nová data
+shodila kvůli tabulce, která v ní ještě není. Plný audit pak poběží na počítači,
+až si čerstvá data převezme.
 """
 import io
 import json
@@ -246,6 +251,105 @@ if _pvp.exists():
     for _k, _jm in sorted(_chybi):
         varuj("mega", "%s zná PvPoke jako %s, ale v pokédexu mega forma není"
               " — dopiš ji do data/mega_doplnky.json" % (_k, _jm))
+
+# ---------------------------------------------------------------- Mega Level 4
+# Sloupec „Mega lvl“ v žebříčku mega říká 4 jen těm, které jsou v seznamu, a 3
+# všem ostatním. Seznam vede ruční soubor a stárne: Super Max se zavádí po
+# částech. Proto se hlídá, že jména sedí na mega z pokédexu a že žádná akce,
+# která už začala a Super Max u nějaké megy hlásí, v seznamu nechybí.
+_sm = dex.get("megaSuperMax") or {}
+_sm_megy = _sm.get("megy") or []
+_mega_jmena = {_m[0] for _f in mega.values() for _m in _f}
+if not _sm_megy:
+    chyba("megaSuperMax", "seznam mega s Mega Levelem 4 je prázdný — spusť build_pokedex.py")
+if len(set(_sm_megy)) != len(_sm_megy):
+    chyba("megaSuperMax", "seznam má duplicitní jména")
+for _jm in _sm_megy:
+    if _jm not in _mega_jmena:
+        chyba("megaSuperMax", "%s je v seznamu Super Max, ale v pokédexu taková mega není" % _jm)
+for _jm, _od in (_sm.get("od") or {}).items():
+    if _jm not in _sm_megy:
+        chyba("megaSuperMax", "datum `od` je u %s, která v seznamu Super Max není" % _jm)
+    try:
+        date.fromisoformat(str(_od))
+    except ValueError:
+        chyba("megaSuperMax", "datum `od` u %s není ve tvaru RRRR-MM-DD: %r" % (_jm, _od))
+try:
+    _udalosti = nacti("events.json").get("events") or []
+except (OSError, ValueError):
+    _udalosti = []
+_dnes = date.today().isoformat()
+_oznameno = {}
+for _e in _udalosti:
+    if str(_e[3] or "")[:10] > _dnes:
+        continue          # akce ještě nezačala — Super Max je zatím jen slib
+    for _jm in re.findall(r"((?:Mega|Primal) [A-Za-z' .\-]+?): Super Max Level", json.dumps(_e, ensure_ascii=False)):
+        _oznameno.setdefault(_jm, _e[0])
+for _jm, _akce in sorted(_oznameno.items()):
+    if _jm not in _sm_megy:
+        varuj("megaSuperMax", "akce %r hlásí Super Max u %s, ale v seznamu není"
+              " — dopiš ji do data/mega_super_max.json" % (_akce, _jm))
+
+# ---------------------------------------------------------------- shiny Max forem
+# Ve Vyhledávání má přepínač shiny jen ta Dynamax/Gigantamax forma, u které Hub
+# shiny vede (shiny druhu o formě nic neříká). Údaj stahuje build_dmax.py po
+# formách; bez něj by přepínač nebyl u žádné. Hodnota je datum vydání, True
+# (vydáno, datum Hub neříká) nebo False (ve hře není).
+try:
+    _dmax_shiny = nacti("dmax.json").get("shiny") or {}
+except (OSError, ValueError):
+    _dmax_shiny = {}
+if not _dmax_shiny:
+    chyba("dmax shiny", "chybí shiny stav Max forem — spusť python tools/build_dmax.py --shiny")
+for _druh, _formy in _dmax_shiny.items():
+    for _forma, _v in _formy.items():
+        if _forma not in ("Dynamax", "Gigantamax"):
+            chyba("dmax shiny", "%s: neznámá forma %r" % (_druh, _forma))
+        elif not (_v is True or _v is False
+                  or (isinstance(_v, str) and re.match(r"\d{4}-\d{2}-\d{2}$", _v))):
+            chyba("dmax shiny", "%s %s: hodnota %r není datum ani ano/ne" % (_druh, _forma, _v))
+# Ručně doplněné údaje (tam, kam Hubova databáze nedosáhne) musí mít aspoň dva
+# zdroje z RŮZNÝCH webů — jeden zdroj nikdy není stoprocentní (Lukáš 12. 12. 2026).
+try:
+    _ruc = nacti("dmax_shiny_rucne.json")
+except (OSError, ValueError):
+    _ruc = {}
+for _druh, _formy in _ruc.items():
+    if _druh.startswith("_"):
+        continue
+    for _forma, _z in _formy.items():
+        _v = _z.get("shiny")
+        if not (_v is True or _v is False
+                or (isinstance(_v, str) and re.match(r"\d{4}-\d{2}-\d{2}$", _v))):
+            chyba("dmax shiny ručně", "%s %s: hodnota %r není datum ani ano/ne" % (_druh, _forma, _v))
+        _weby = {re.sub(r"^https?://([^/]+)/.*$", r"\1", u) for u in _z.get("zdroje") or []}
+        if len(_weby) < 2:
+            chyba("dmax shiny ručně", "%s %s: ruční údaj má zdroje jen z %d webu — chtějí se aspoň dva"
+                  % (_druh, _forma, len(_weby)))
+_gmax_bez = [k for k in (dex.get("gmax") or [])
+             if not any(_f.get("Gigantamax") is not None for _d, _f in _dmax_shiny.items()
+                        if _d.lower() == dex["species"].get(k, [0, ""])[1].lower())]
+if _gmax_bez:
+    varuj("dmax shiny", "u %d druhů s Gigantamaxem Hub shiny stav nenese: %s"
+          % (len(_gmax_bez), ", ".join(sorted(_gmax_bez))))
+
+# ---------------------------------------------------------------- ikony Gigantamaxu
+# Herní ikona Gigantamaxu je v mirroru PokeMiners jen u části druhů; ostatní se
+# kreslí z obrázku Pokémon HOME, jehož číslo drží tabulka GMAX_HOME v enginu.
+# Druh s Gigantamaxem, který v ní chybí, by se ukázal jako obyčejný sprite
+# druhu (Lukáš 12. 12. 2026) — po přidání druhu do pokedex.json `gmax` spusť
+# python tools/refresh_gmax_ikony.py.
+if "--bez-enginu" not in sys.argv:
+    _engine = io.open(ROOT / "web-app" / "pokemon_tracker_app.html", encoding="utf-8").read()
+    _blok = re.search(r"// === GMAX HOME BEGIN ===(.*?)// === GMAX HOME END ===", _engine, re.S)
+    if not _blok:
+        chyba("gmax ikony", "v enginu chybí tabulka GMAX_HOME (značky GMAX HOME BEGIN/END)")
+    else:
+        _mam = set(int(k) for k in re.findall(r"(\d+):\s*\d+", _blok.group(1)))
+        _chybi = [k for k in (dex.get("gmax") or []) if species.get(k, [0])[0] not in _mam]
+        if _chybi:
+            chyba("gmax ikony", "druhy s Gigantamaxem bez obrázku HOME: %s — spusť"
+                  " python tools/refresh_gmax_ikony.py" % ", ".join(sorted(_chybi)))
 
 # ---------------------------------------------------------------- útoky
 fastN, fast = moves["fastNames"], moves["fast"]

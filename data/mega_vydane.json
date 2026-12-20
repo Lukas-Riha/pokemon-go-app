@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "popis": "Mega formy, o kterych vime, ze ve hre jsou, i kdyz je nevede zadna stranka akce v data/raw/leekduck.",
+    "pravidlo": "Patri sem jen to, co nekdo videl ve hre, nebo co potvrzuji aspon dva nezavisle zdroje (Pokemon GO Hub s uvedenym stavem Released + herni GAME_MASTER). Nazev presne tak, jak ho appka sklada z GAME_MASTERu (\"Mega Mewtwo X\").",
+    "zdroj": "Lukas 30. 11. 2026: Mega Mewtwo X i Y jsou ve hre. 12. 12. 2026: Mega Delphox, Greninja, Starmie, Chesnaught, Raichu X a Y - Hub je vede jako Released (Raichu 18. 7. 2026, Chesnaught 28. 8. 2026), jsou v GAME_MASTERu a Lukas rozhodl je doplnit; stranku akce v archivu LeekDucku nemaji."
+  },
+  "vydane": [
+    "Mega Mewtwo X",
+    "Mega Mewtwo Y",
+    "Mega Delphox",
+    "Mega Greninja",
+    "Mega Starmie",
+    "Mega Chesnaught",
+    "Mega Raichu X",
+    "Mega Raichu Y"
+  ]
+}

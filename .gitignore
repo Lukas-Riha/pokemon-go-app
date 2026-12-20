@@ -17,6 +17,9 @@
 !tests/**
 !docs/
 !docs/**
+# Naplánované úlohy na GitHubu (obnova dat v cloudu).
+!.github/
+!.github/**
 !data/
 !data/**
 

@@ -1,0 +1,22 @@
+{
+  "_pozn": "Shiny Max forem tam, kam Hubova databáze nedosáhne (stránka formy chybí nebo má jiný odkaz). Údaj sem patří jen s aspoň dvěma zdroji z RŮZNÝCH webů — jeden zdroj nikdy není stoprocentní (Lukáš 12. 12. 2026). Hodnota je datum vydání, true (vydáno, datum neznáme) nebo false (ve hře není). Když Hub údaj nese a nesouhlasí, build_dmax.py ho vypíše a forma zůstane neověřená. Audit (tools/audit_data.py) hlídá počet zdrojů.",
+  "Pikachu": {
+    "Gigantamax": {
+      "shiny": "2026-03-28",
+      "zdroje": [
+        "https://www.pokemongo.com/news/gigantamax-pikachu-max-battle-day-2026",
+        "https://pokemongohub.net/post/event/gigantamax-pikachu-max-battle-day/"
+      ]
+    }
+  },
+  "Urshifu": {
+    "Gigantamax": {
+      "shiny": false,
+      "zdroje": [
+        "https://db.pokemongohub.net/pokemon/892-Gigantamax_Single_Strike",
+        "https://db.pokemongohub.net/pokemon/892-Gigantamax_Rapid_Strike",
+        "https://bulbapedia.bulbagarden.net/wiki/Urshifu_(GO)"
+      ]
+    }
+  }
+}

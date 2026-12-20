@@ -1,0 +1,128 @@
+# Obnova herních dat v cloudu — běží, i když je počítač vypnutý.
+#
+# Stáhne zdroje, které se mění ze dne na den (akce a raid bossové z LeekDucku,
+# PvP ligy z PvPoke, žebříček Max Battle a raidy a gymy z Pokémon GO Hubu,
+# Team GO Rocket), projede audit dat a výsledek uloží do větve `data-obnova`.
+#
+# Do `main` ani do produkce tahle úloha nesahá. Počítač si čerstvá data převezme
+# sám (tools/prevzit_z_cloudu.py), jakmile je zapnutý. Zámek produkce
+# (PRODUKCE_ZAMCENA.txt) se tím neobchází: appka se nenasazuje.
+#
+# Jeden zdroj, který se nepodaří stáhnout, ostatní nezastaví — jeho soubor
+# zůstane z minulé obnovy a v hlášení úlohy je to vidět. Rozbitá data
+# (audit) neodejdou nikam a úloha skončí chybou.
+name: Obnova dat
+
+on:
+  schedule:
+    # Dvakrát denně (UTC): 04:15 = 05:15 / 06:15 u nás, ať je to hotové před
+    # ránem, a 16:45 = 17:45 / 18:45, ať je čerstvé i večer před hraním.
+    - cron: "15 4 * * *"
+    - cron: "45 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: obnova-dat
+  cancel-in-progress: false
+
+jobs:
+  obnova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Historie pořadí v PvP lize a „paměť“ nejlepšího pořadí za 30 dní žije
+      # v souborech, které se samy dopisují — navazuje se proto na minulou
+      # obnovu, ne na to, co leží v main.
+      - name: Navázat na minulou obnovu
+        run: |
+          if git fetch --depth=1 origin data-obnova; then
+            git checkout FETCH_HEAD -- data
+            echo "Navazuji na obnovu z $(git log -1 --format=%cd FETCH_HEAD)"
+          else
+            echo "První obnova — vycházím z dat v main."
+          fi
+
+      # Build skripty jedou na standardní knihovně, nic se neinstaluje.
+      - name: Akce a raid bossové (LeekDuck)
+        id: akce
+        continue-on-error: true
+        run: python tools/build_events.py --refresh
+
+      - name: PvP ligy (PvPoke)
+        id: meta
+        continue-on-error: true
+        run: python tools/build_meta.py --refresh
+
+      - name: Žebříček Max Battle (Pokémon GO Hub)
+        id: dmax
+        continue-on-error: true
+        run: python tools/build_dmax.py --refresh
+
+      - name: Raidy a gymy (Pokémon GO Hub)
+        id: hub
+        continue-on-error: true
+        run: python tools/build_hub.py --refresh
+
+      - name: Team GO Rocket
+        id: raketa
+        continue-on-error: true
+        run: python tools/build_raketa.py --refresh
+
+      - name: Zapsat, co se povedlo
+        if: always()
+        env:
+          AKCE: ${{ steps.akce.outcome }}
+          META: ${{ steps.meta.outcome }}
+          DMAX: ${{ steps.dmax.outcome }}
+          HUB: ${{ steps.hub.outcome }}
+          RAKETA: ${{ steps.raketa.outcome }}
+        run: |
+          python - <<'EOF'
+          import json, os, datetime
+          kroky = {"akce": os.environ["AKCE"], "meta": os.environ["META"],
+                   "dmax": os.environ["DMAX"], "hub": os.environ["HUB"],
+                   "raketa": os.environ["RAKETA"]}
+          stav = {"beh": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "kroky": kroky}
+          with open("data/_cloud.json", "w", encoding="utf-8") as f:
+              json.dump(stav, f, ensure_ascii=False, indent=1)
+          radky = ["| Zdroj | Výsledek |", "|---|---|"] + ["| %s | %s |" % (k, v) for k, v in kroky.items()]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(radky) + "\n")
+          EOF
+
+      # Pokédex se tu nemění (jen s novou generací), a engine appky, který
+      # audit jinak čte, je v repozitáři starší kopie — proto bez něj.
+      - name: Audit dat
+        run: python tools/audit_data.py --bez-enginu
+
+      # Větev drží jediný commit: počítači stačí poslední stav, historie dat
+      # se do repozitáře nehromadí.
+      - name: Uložit do větve data-obnova
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          D="$RUNNER_TEMP/data-obnova"
+          mkdir -p "$D/data"
+          for f in events meta poradi_historie dmax hub raketa _cloud; do
+            cp "data/$f.json" "$D/data/$f.json"
+          done
+          cd "$D"
+          git init -q -b data-obnova
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Data z cloudu $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data-obnova
+          echo "Uloženo do větve data-obnova."

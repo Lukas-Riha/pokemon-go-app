@@ -1,0 +1,35 @@
+{
+  "_meta": {
+    "popis": "Mega formy, které mohou dosáhnout Mega Levelu 4 (Super Max). Všechny ostatní končí na Max (úroveň 3).",
+    "pravidlo": "Super Max Niantic zavádí po částech, takže seznam stárne. Sem patří mega, u které je Super Max ověřený aspoň ve dvou zdrojích; a pokud ve hře ještě neplatí, nese datum v poli `od` (appka ho ukáže v bublině). Samotné oznámení v jednom zdroji nestačí. Jméno přesně tak, jak ho appka skládá z GAME_MASTERu (\"Mega Mewtwo X\"). Po změně se pustí build_pokedex.py; audit_data.py hlídá, že každá akce, která už začala a Super Max u nějaké megy hlásí, je tu zapsaná.",
+    "ke": "2026-12-13",
+    "zdroj": "Tabulka Super Max na dittobase.com/pokemon-go/super-max-megas (stav z října až listopadu 2026, 20 mega) a akce v data/events.json: Chandelure Super Mega Raid Day 31. 10., Pokémon GO Halloween 2026 Part II (Sableye) 1.–5. 11., Clefable Super Mega Raid Day 28. 11., Tropical Paradise (Slowbro) 1.–7. 12. 2026. Mega Glalie (13. 12. 2026, před startem akce): oficiální oznámení Winter Holiday 2026 na pokemongo.com, LeekDuck (data/raw/leekduck/winter-holiday-2026.html) a Pokémon GO Hub — všechny: Super Max od akce 22.–28. 12. 2026."
+  },
+  "od": {
+    "Mega Glalie": "2026-12-22"
+  },
+  "megy": [
+    "Mega Beedrill",
+    "Mega Chandelure",
+    "Mega Chesnaught",
+    "Mega Clefable",
+    "Mega Delphox",
+    "Mega Dragonite",
+    "Mega Falinks",
+    "Mega Glalie",
+    "Mega Greninja",
+    "Mega Houndoom",
+    "Mega Malamar",
+    "Mega Manectric",
+    "Mega Mewtwo X",
+    "Mega Mewtwo Y",
+    "Mega Raichu X",
+    "Mega Raichu Y",
+    "Mega Sableye",
+    "Mega Skarmory",
+    "Mega Slowbro",
+    "Mega Staraptor",
+    "Mega Starmie",
+    "Mega Victreebel"
+  ]
+}

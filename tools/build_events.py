@@ -522,6 +522,17 @@ def main():
         print("  zahozeno obecnych duplicit (tyz termin i typ): %d"
               % zahozeno_obecnych)
 
+    # „Unannounced Event / Pokémon / Raid Hour" je zástupka, kterou LeekDuck
+    # drží, dokud akci neohlásí. Po ohlášení přibude akce pod svým jménem
+    # a zástupka zůstává vedle ní (archiv ji drží dalších 90 dní), takže
+    # kalendář ukazoval tutéž akci dvakrát, jednou jako „Unannounced".
+    # Zástupky se nedávají vůbec (Lukáš 12. 12. 2026).
+    pred = len(eventy)
+    eventy = [e for e in eventy
+              if not str(e[0] or "").strip().lower().startswith("unannounced")]
+    if pred != len(eventy):
+        print("  zahozeno zástupek Unannounced: %d" % (pred - len(eventy)))
+
     eventy.sort(key=lambda x: x[3])
 
     # u bosse stačí jméno, úroveň, typy a CP při chycení — counter se pak

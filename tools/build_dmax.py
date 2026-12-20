@@ -23,6 +23,13 @@ ukazují, musí být napsané odkud jsou.
 Spuštění:
     python tools/build_dmax.py              # použije cache v data/raw/
     python tools/build_dmax.py --refresh    # stáhne znovu
+    python tools/build_dmax.py --shiny      # jen doplní shiny stav forem
+
+Shiny stav Dynamaxu a Gigantamaxu: Hub vede u každé formy zvlášť, jestli
+shiny ve hře je („Shiny released"), a to i u Gigantamaxu — shiny druhu to
+neříká (Gigantamax Duraludon mohl mít shiny druh dávno před svým debutem).
+Čte se proto stránka každé formy (`pokemon/94-Gigantamax`). Co už shiny má,
+shiny zůstane, takže se znovu stahuje jen to, co ho zatím nemá.
 """
 import json
 import re
@@ -36,6 +43,9 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_TYP = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "dmax.json"
 URL_TYP = "https://db.pokemongohub.net/pokemon-list/best-dynamax-per-type/%s"
+# Tanky maji na Hubu vlastni stranku a vlastni poradi: v Max Battle
+# nestoji parta jen na poskozeni, nekdo musi vydrzet.
+URL_TANK = ("https://db.pokemongohub.net/pokemon-list/best-dynamax-tanks-per-type/%s")
 # Druhy, ktere Dynamax umi, ale Hub je nevede (Pikachu, Vespiquen, …).
 NAVIC = ROOT / "data" / "dmax_navic.json"
 POKEDEX = ROOT / "data" / "pokedex.json"
@@ -155,11 +165,48 @@ def radky_typu(html):
             "druh": druh,
             "forma": forma,
             "sila": int(sila) if sila is not None else None,
-            "rychly": text(bunky.get("qm_name", "")),
+            # Doba nabijeni patri k utoku, ne do jmena: s " (0.5s)" se
+            # utok v datech nenajde a nakreslil by se holym textem.
+            "rychly": re.sub(r"\s*\(.*$", "", text(bunky.get("qm_name", ""))),
             "nabity": text(bunky.get("cm_name", "")),
             "znamka": znamka,
             "odkaz": om.group(1) if om else "",
         })
+    return out
+
+
+def radky_tanku(html):
+    """Žebříček Max tanků jednoho typu.
+
+    Stránka je stavěná jako ta útočnická, jen místo poškození Max útoku
+    nese sloupec `score` (Hubovo obranné skóre) a nabitý útok tam není —
+    tank se vybírá podle toho, co vydrží a jak rychle nabíjí.
+    """
+    tb = TBODY.search(html)
+    if not tb:
+        return []
+    out = []
+    znamka = ""
+    for rm in RADEK.finditer(tb.group(1)):
+        bunky = dict(BUNKA_ID.findall(rm.group(1)))
+        if "attacker_name" not in bunky or "order" not in bunky:
+            continue
+        zm = ZNAMKA.search(bunky.get("tier", ""))
+        if zm:
+            znamka = zm.group(1)
+        jm = JMENO_CHIP.search(bunky["attacker_name"])
+        druh, forma = rozloz_jmeno(
+            text(jm.group(1)) if jm else text(bunky["attacker_name"]))
+        poradi = cislo(text(bunky["order"]))
+        if not druh or not forma or poradi is None:
+            continue
+        skore = cislo(text(bunky.get("score", "")))
+        # „Dragon Breath (0.5s)" — doba nabíjení patří k útoku, ne do jména.
+        rychly = re.sub(r"\s*\(.*$", "", text(bunky.get("qm_name", "")))
+        # Pole, ne objekt: devet set radku v objektech je o 40 kB vic
+        # v jednosouborove appce. Schema je v _meta.
+        out.append([int(poradi), druh, forma, znamka,
+                    int(skore) if skore is not None else None, rychly])
     return out
 
 
@@ -245,8 +292,142 @@ def doplnit_navic(typy):
     return pridano
 
 
+def jen_shiny():
+    """Doplní jen shiny stav forem do hotového data/dmax.json — nic jiného
+    v něm nemění (žebříčky zůstanou, jaké jsou)."""
+    if not OUT.exists():
+        print("CHYBA: data/dmax.json není — nejdřív python tools/build_dmax.py")
+        return 1
+    data = json.loads(OUT.read_text(encoding="utf-8"))
+    data["shiny"] = doplnit_shiny(data["typy"], data.get("shiny"), True)
+    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n",
+                   encoding="utf-8")
+    kde = sum(1 for f in data["shiny"].values() for v in f.values() if v)
+    print("shiny: %d forem má shiny, %d ne"
+          % (kde, sum(1 for f in data["shiny"].values() for v in f.values() if v is False)))
+    return 0
+
+
+URL_FORMA = "https://db.pokemongohub.net/pokemon/%s"
+SHINY_STAV = re.compile(
+    r'hS2bbG_shinyStatus"[^>]*>\s*<span class="hS2bbG_shinyBadge"'
+    r' data-available="(true|false)"')
+SHINY_OD = re.compile(
+    r'<th scope="row">Shiny released</th><td><time dateTime="(\d{4}-\d{2}-\d{2})"')
+
+
+def shiny_formy(html):
+    """Shiny stav jedné formy ze stránky Hubu: datum vydání, `True` (vydáno,
+    datum Hub neříká), `False` (ve hře není) — nebo `None`, když stránka
+    stav nenese. Nic se neodhaduje.
+
+    Datum „Shiny released" má přednost před odznakem: Hub odznak po vydání
+    nepřepne hned (12. 12. 2026 psal „unavailable" u Cinderace Gigantamax,
+    přitom vedle stálo datum 3. 10. 2026). Datum v budoucnosti je jen plán,
+    ne vydání."""
+    od = SHINY_OD.search(html)
+    if od:
+        return od.group(1) if od.group(1) <= date.today().isoformat() else False
+    m = SHINY_STAV.search(html)
+    if not m:
+        return None
+    return True if m.group(1) == "true" else False
+
+
+def odkazy_forem(typy):
+    """(druh, forma) -> odkaz na stránku Hubu. Řádek, který Hub nevede
+    (dopočítaný), odkaz nemá, a tak se o něm shiny nezjišťuje."""
+    ven = {}
+    for seznam in typy.values():
+        for r in seznam:
+            if r.get("odkaz") and not r.get("dopocitano"):
+                ven.setdefault((r["druh"], r["forma"]), r["odkaz"])
+    return ven
+
+
+def gmax_navic(odkazy):
+    """Druhy s Gigantamaxem podle herního seznamu, které Hubův žebříček
+    nevede (Pikachu, Eevee, Alcremie…): jejich stránka formy je pořád
+    `<číslo>-Gigantamax`, a shiny se tak dá zjistit i u nich."""
+    cesta = ROOT / "data" / "pokedex.json"
+    if not cesta.exists():
+        return {}
+    dex = json.loads(cesta.read_text(encoding="utf-8"))
+    ma = {druh for (druh, forma) in odkazy if forma == "Gigantamax"}
+    ven = {}
+    for klic in dex.get("gmax") or []:
+        zaznam = (dex.get("species") or {}).get(klic)
+        if zaznam and zaznam[1] not in ma:
+            ven[(zaznam[1], "Gigantamax")] = "%d-Gigantamax" % zaznam[0]
+    return ven
+
+
+RUCNE = ROOT / "data" / "dmax_shiny_rucne.json"
+
+
+def rucni_zdroje(shiny):
+    """Druhý zdroj: údaje z data/dmax_shiny_rucne.json, kde Hubova databáze
+    forma nemá stránku (Pikachu Gigantamax) nebo má jiný odkaz (Urshifu).
+
+    Jeden zdroj nikdy není stoprocentní (Lukáš 12. 12. 2026), proto: Hub nic
+    neříká → platí ruční údaj (ten musí mít aspoň dva zdroje, hlídá to
+    audit); Hub říká totéž → nic se neděje; Hub říká něco jiného → zdroje se
+    rozcházejí a forma zůstane NEOVĚŘENÁ, ne hádaná."""
+    if not RUCNE.exists():
+        return shiny
+    ruc = json.loads(RUCNE.read_text(encoding="utf-8"))
+    for druh, formy in ruc.items():
+        if druh.startswith("_"):
+            continue
+        for forma, z in formy.items():
+            hub = shiny.get(druh, {}).get(forma)
+            if hub is None:
+                shiny.setdefault(druh, {})[forma] = z["shiny"]
+            elif bool(hub) != bool(z["shiny"]):
+                print("  POZOR shiny %s %s: Hub říká %r, ruční zdroje %r — "
+                      "zdroje se rozcházejí, forma zůstává neověřená"
+                      % (druh, forma, hub, z["shiny"]))
+                del shiny[druh][forma]
+    return shiny
+
+
+def doplnit_shiny(typy, predchozi, sit):
+    """druh -> {forma: datum | True | False}. Co už shiny má, to se nemění
+    (shiny se nevrací) a nestahuje se; zbytek se zeptá Hubu, je-li `sit`."""
+    ven = {}
+    for druh, formy in (predchozi or {}).items():
+        ven[druh] = dict(formy)
+    stazeno = 0
+    odkazy = odkazy_forem(typy)
+    odkazy.update(gmax_navic(odkazy))
+    for (druh, forma), odkaz in sorted(odkazy.items()):
+        if ven.get(druh, {}).get(forma):
+            continue
+        if not sit:
+            continue
+        try:
+            req = urllib.request.Request(URL_FORMA % odkaz, headers={
+                "User-Agent": "Mozilla/5.0 (pokemon-go-planner data refresh)"})
+            html = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "replace")
+        except Exception as e:                                # noqa: BLE001
+            print("  shiny %s %s se nestáhlo: %s" % (druh, forma, e))
+            continue
+        time.sleep(0.4)
+        stav = shiny_formy(html)
+        stazeno += 1
+        if stav is None:
+            print("  shiny %s %s: stránka stav nenese" % (druh, forma))
+            continue
+        ven.setdefault(druh, {})[forma] = stav
+    if stazeno:
+        print("shiny: staženo %d stránek forem" % stazeno)
+    return rucni_zdroje(ven)
+
+
 def main():
     refresh = "--refresh" in sys.argv
+    if "--shiny" in sys.argv:
+        return jen_shiny()
     typy = {}
     for nazev in TYPY:
         cesta = RAW_TYP / ("dmax_%s.html" % nazev.lower())
@@ -265,6 +446,20 @@ def main():
               "stránka se nejspíš přestavěla a parser je potřeba opravit."
               % (len(typy), celkem, MIN_TYPU, MIN_RADKU_CELKEM))
         return 1
+
+    tanky = {}
+    for nazev in TYPY:
+        cesta = RAW_TYP / ("dmax_tank_%s.html" % nazev.lower())
+        try:
+            html = _stahni(URL_TANK % nazev.lower(), cesta, refresh)
+        except Exception as e:                                # noqa: BLE001
+            print("  tanky %s se nestáhly: %s" % (nazev, e))
+            continue
+        r = radky_tanku(html)
+        if len(r) >= MIN_RADKU:
+            tanky[nazev] = r
+    if tanky and len(tanky) < MIN_TYPU:
+        print("POZOR: tanků jen %d typů — zapisuje se, co je." % len(tanky))
 
     pridano = doplnit_navic(typy)
     if pridano:
@@ -290,9 +485,19 @@ def main():
     for z in druhy.values():
         z["role"].sort(key=lambda x: x["poradi"])
 
+    predchozi = {}
+    if OUT.exists():
+        try:
+            predchozi = json.loads(OUT.read_text(encoding="utf-8")).get("shiny") or {}
+        except ValueError:
+            predchozi = {}
+    shiny = doplnit_shiny(typy, predchozi, refresh)
+
     out = {
         "_meta": {
             "zdroj": URL_TYP % "<typ>",
+            "zdroj_tanky": URL_TANK % "<typ>",
+            "schema_tanky": "typ -> [[poradi, druh, forma, znamka, skore, rychly utok]]",
             "staženo": date.today().isoformat(),
             "model": "Pořadí i známku (SS…F) počítá Pokémon GO Hub, ne appka."
                      " Řádky s `dopocitano` jsou druhy, které Hub nevede:"
@@ -301,12 +506,15 @@ def main():
             "pozn": "Regeneruj přes: python tools/build_dmax.py --refresh",
         },
         "typy": typy,
+        "tanky": tanky,
         "druhy": druhy,
+        "shiny": shiny,
     }
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n",
                    encoding="utf-8")
-    print("typů: %d, druhů: %d, řádků: %d"
-          % (len(typy), len(druhy), sum(len(v) for v in typy.values())))
+    print("typů: %d, druhů: %d, řádků: %d (tanky: %d typů, %d řádků)"
+          % (len(typy), len(druhy), sum(len(v) for v in typy.values()),
+             len(tanky), sum(len(v) for v in tanky.values())))
     print("zapsáno: %s" % OUT)
     return 0
 
