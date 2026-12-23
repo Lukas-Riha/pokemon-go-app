@@ -14,7 +14,7 @@
   button,input{font:inherit;color:inherit}
   button{background:#2b2f36;border:1px solid #454b55;border-radius:10px;padding:10px 12px;cursor:pointer;touch-action:manipulation}
   button.on{background:#14532d;border-color:#22c55e}
-  #nahore{display:flex;gap:10px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
+  #nahore{display:flex;gap:10px;align-items:center;height:calc(96px + env(safe-area-inset-top));box-sizing:border-box;overflow:hidden;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
   #cilIkona{width:44px;height:44px;flex:none;display:grid;place-items:center}
   #cilText{flex:1;min-width:0}
   #cilNazev{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -97,6 +97,7 @@
   body.autem #cilIkona,body.autem #cilNazev{display:none}
   body.autem #sipka{order:-1;font-size:68px;width:70px}
   body.autem #cilKde{font-size:16px}
+  body.autem #cilKde span{white-space:nowrap}
   body.autem #cilKde b{display:block;font-size:56px;line-height:1.05;color:#fff;white-space:nowrap}
   #chyba{color:#fca5a5;font-size:14px;min-height:18px;margin-top:6px}
   #hlaska{position:fixed;left:10px;right:10px;bottom:90px;z-index:1500;background:#222;border:1px solid #555;border-radius:10px;padding:10px;text-align:center;display:none}
@@ -320,7 +321,24 @@ var TRASA={useky:[],body:{}};
 /* ---------- cesta od tebe k cíli ---------- */
 // Uvnitř stažených pěších cest se počítá v telefonu. Mimo ně a autem se ptá
 // veřejného plánovače tras nad OpenStreetMap.
-var sitova={klic:'',start:null,cas:0,vysledek:null};
+var sitova={klic:'',start:null,cas:0,vysledek:null},mimoKolik=0,mimoPoloha=null,presnost=0,prepocitavam=false;
+// pěší docházení po skutečných cestách: kolem tras z telefonu, jinde z plánovače
+var peskyPamet={},peskyCas=0,peskyPosledni=null;
+function pesky(od,b){
+  if(vSiti(od)&&vSiti(b.ll))return cesta(od,b.ll);
+  var klic=b.id+' '+b.ll+' '+od[0].toFixed(4)+','+od[1].toFixed(4),x=peskyPamet[klic];
+  if(x)return x;
+  if(Date.now()-peskyCas>3000){
+    peskyCas=Date.now();
+    fetch('https://routing.openstreetmap.de/routed-foot/route/v1/driving/'+od[1]+','+od[0]+';'+b.ll[1]+','+b.ll[0]+'?overview=full&geometries=geojson')
+      .then(function(o){return o.json();}).then(function(j){
+        var t=j.routes[0];
+        peskyPamet[klic]=peskyPosledni={id:b.id,body:[od].concat(t.geometry.coordinates.map(function(c){return [c[1],c[0]];}),[b.ll]),m:t.distance};
+        stavCile();
+      }).catch(function(){peskyPamet[klic]={id:b.id,body:[od,b.ll],m:m(od,b.ll)};stavCile();});   // bez sítě aspoň přímo
+  }
+  return peskyPosledni&&peskyPosledni.id===b.id?peskyPosledni:{body:[],m:m(od,b.ll)};
+}
 function vSiti(p){return nejblizsiUzel(p).d<=250;}
 function promitni(body,p){                              // nejbližší místo na čáře
   var nej={d:1e12,i:0,bod:p,po:0},po=0;
@@ -335,13 +353,13 @@ function promitni(body,p){                              // nejbližší místo n
 function pokyn(krok){
   var t=krok.maneuver.type,m2=krok.maneuver.modifier||'';
   if(t==='depart'||t==='notification')return null;
-  if(t==='arrive')return ['🏁','cíl'];
-  if(t.indexOf('roundabout')===0||t==='rotary')return ['⟳','kruhový objezd'+(krok.maneuver.exit?', '+krok.maneuver.exit+'. výjezd':'')];
-  if(m2==='uturn')return ['↶','otoč se'];
-  if(m2==='left'||m2==='sharp left')return ['↰','vlevo'];
-  if(m2==='right'||m2==='sharp right')return ['↱','vpravo'];
-  if(m2==='slight left')return ['↖','mírně vlevo'];
-  if(m2==='slight right')return ['↗','mírně vpravo'];
+  if(t==='arrive')return ['🏁',''];
+  if(t.indexOf('roundabout')===0||t==='rotary')return ['⟳',krok.maneuver.exit?krok.maneuver.exit+'. výjezd':''];
+  if(m2==='uturn')return ['↶',''];
+  if(m2==='left'||m2==='sharp left')return ['↰',''];
+  if(m2==='right'||m2==='sharp right')return ['↱',''];
+  if(m2==='slight left')return ['↖',''];
+  if(m2==='slight right')return ['↗',''];
   return null;                                        // jede se rovně, není co hlásit
 }
 function kCili(od,b){
@@ -350,18 +368,22 @@ function kCili(od,b){
     return cesta(od,TRASA.body[b.id]||b.ll);
   }
   var klic=b.id+(S.auto?'a':'p')+b.ll,ted=Date.now(),znovu;
-  if(S.auto)znovu=!!sitova.vysledek&&ted-sitova.cas>6000&&promitni(sitova.vysledek.body,od).d>40;   // sjel jsi z trasy
+  if(S.auto){                                                    // sjel jsi z trasy?
+    var vedle=sitova.vysledek&&sitova.klic===klic?promitni(sitova.vysledek.body,od).d:0;
+    if(od!==mimoPoloha){mimoPoloha=od;mimoKolik=vedle>Math.max(25,presnost)?mimoKolik+1:0;}
+    znovu=ted-sitova.cas>3000&&(mimoKolik>=2||vedle>80);
+  }
   else znovu=m(od,sitova.start||od)>80&&ted-sitova.cas>15000;
   if(S.auto&&rychlost<2.5&&m(od,b.ll)<150)znovu=false;           // vystoupil jsi a jdeš pěšky
   if(sitova.klic!==klic||znovu||(!sitova.vysledek&&ted-sitova.cas>30000)){
     if(sitova.klic!==klic)sitova.vysledek=null;
-    sitova.klic=klic;sitova.start=od;sitova.cas=ted;
+    sitova.klic=klic;sitova.start=od;sitova.cas=ted;mimoKolik=0;prepocitavam=S.auto&&!!sitova.vysledek;
     var url='https://routing.openstreetmap.de/routed-'+(S.auto?'car':'foot')+'/route/v1/driving/'+od[1]+','+od[0]+';'+b.ll[1]+','+b.ll[0]+'?overview=full&geometries=geojson';
     // autem: odbočky a žádné otáčení do protisměru, když už jedeš
     if(S.auto)url+='&steps=true'+(kurz!==null&&rychlost>3?'&bearings='+Math.round(kurz)%360+',60;':'');
     fetch(url).then(function(o){return o.json();}).then(function(j){
       if(sitova.klic!==klic||!j.routes||!j.routes[0])return;
-      var t=j.routes[0];
+      var t=j.routes[0];prepocitavam=false;
       var cara=t.geometry.coordinates.map(function(c){return [c[1],c[0]];}),kroky=[],po=0;
       (t.legs&&t.legs[0].steps||[]).forEach(function(k){var p=pokyn(k);if(p)kroky.push({po:po,znak:p[0],text:p[1],ulice:k.name||''});po+=k.distance;});
       // autem čára končí na silnici, k bodu samotnému se nekreslí přes chodník
@@ -470,6 +492,7 @@ if(window.maplibregl){
 }else obycejny();
 podklad();
 var pesi=L.polyline([], {color:'#16a34a',weight:6,opacity:.95,dashArray:'4 12'}).addTo(mapa);   // tudy už jen pěšky
+window.__pesi=pesi;
 var vCary=L.layerGroup().addTo(mapa), vBody=L.layerGroup().addTo(mapa), aktivni=L.polyline([], {color:'#16a34a',weight:8,opacity:.9}).addTo(mapa);
 var ja=null, poloha=null, sleduj=true;
 
@@ -520,23 +543,26 @@ function stavAuto(b){
   $('hotovo').classList.toggle('blizko',primo<=60);
   if(r.primo){
     aktivni.setLatLngs(r.body);aktivni.setStyle({dashArray:'2 12'});delka=r.m;
-    $('sipka').textContent='…';velke(metry(primo),'hledám cestu po silnici · '+pocet);return;
+    $('sipka').textContent='';velke('…','hledám cestu po silnici');return;
   }
   var p=promitni(r.body,poloha),zbyva=Math.max(0,p.celkem-p.po),konec=r.body[r.body.length-1];
   // kam auto nedojede: od konce silnice k bodu přerušovaně
-  var dochazi=m(konec,b.ll)>15?cesta(konec,b.ll):null;
+  var mimoSilnici=m(konec,b.ll)>15;
+  var zaparkovano=mimoSilnici&&(zbyva<25||(primo<150&&rychlost<2.5&&p.d>25));
+  // zaparkováno: cesta vede od tebe, do té doby od konce silnice
+  var dochazi=mimoSilnici?pesky(zaparkovano?poloha:konec,b):null;
   pesi.setLatLngs(dochazi?dochazi.body:[]);
-  var zaparkovano=!!dochazi&&(zbyva<25||(primo<150&&rychlost<2.5&&p.d>25));
   if(p.d<30&&!zaparkovano)naCare=p.bod;
   aktivni.setLatLngs(zaparkovano?[]:[p.d<30?p.bod:poloha].concat(r.body.slice(p.i)));aktivni.setStyle({dashArray:null});delka=zbyva;
   if(primo<=20){$('sipka').textContent='🏁';velke('V cíli',pocet);return;}
-  if(zaparkovano){doOdbocky=primo;$('sipka').textContent='🚶';velke(metry(primo),'zaparkuj a dojdi pěšky · '+pocet);return;}
+  if(zaparkovano){doOdbocky=primo;$('sipka').textContent='🚶';velke(metry(dochazi.m),'zaparkuj a dojdi pěšky');return;}
+  if(prepocitavam||mimoKolik>=2){$('sipka').textContent='↻';velke('…','přepočítávám trasu');return;}
   var po=p.celkem?p.po*r.delka/p.celkem:0;
   var k=(r.kroky||[]).filter(function(x){return x.po>po+8;})[0];
   doOdbocky=k?k.po-po:zbyva;
-  var popis=k?(k.znak==='🏁'&&dochazi?'konec silnice, dál pěšky':k.text):'cíl';
+  var popis=k?(k.znak==='🏁'&&dochazi?'dál pěšky':k.text):'';
   $('sipka').textContent=k?k.znak:'↑';
-  velke(metry(doOdbocky),popis+' · '+metry(zbyva)+' k cíli · '+pocet);
+  velke(metry(doOdbocky),(popis?popis+' · ':'')+metry(zbyva)+' k cíli · '+pocet);
 }
 function stavCile(){
   var b=BODY[S.poradi[0]];
@@ -906,7 +932,7 @@ function priblizeni(){
 }
 if(navigator.geolocation){
   navigator.geolocation.watchPosition(function(p){
-    var prvni=!poloha,ted=Date.now(),c=p.coords;poloha=[c.latitude,c.longitude];
+    var prvni=!poloha,ted=Date.now(),c=p.coords;poloha=[c.latitude,c.longitude];presnost=c.accuracy||0;
     var dt=minuly?(ted-minuly.cas)/1000:1,ujel=minuly?m(minuly.p,poloha):0;
     rychlost=typeof c.speed==='number'&&c.speed>=0?c.speed:ujel/Math.max(.5,dt);
     if(rychlost>1.5){if(typeof c.heading==='number'&&!isNaN(c.heading))kurz=c.heading;else if(ujel>5)kurz=azimut(minuly.p,poloha);}
