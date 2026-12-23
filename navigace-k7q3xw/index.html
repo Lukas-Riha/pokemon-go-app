@@ -78,6 +78,15 @@
   #vyber .lista{position:absolute;left:10px;right:10px;bottom:24px;display:flex;gap:8px;pointer-events:auto}
   #vyber .lista button{flex:1;box-shadow:0 2px 10px rgba(0,0,0,.5)}
   #obal{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+  #bTrasy{position:absolute;left:8px;top:8px;z-index:1100;box-shadow:0 2px 8px rgba(0,0,0,.45);padding:8px 10px;font-size:13px}
+  #trasy{overflow:auto;margin:0;padding:0;list-style:none}
+  #trasy li{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #2b2f36}
+  #trasy .jm{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
+  #trasy small{display:block;color:#8b93a1;font-size:12px}
+  #trasy li.ted .jm{color:#4ade80;font-weight:700}
+  #trasy button{padding:8px 10px;font-size:13px}
+  #cloud{font-size:13px;color:#b7bec9;margin-bottom:6px}
+  #cloud a{color:#93c5fd}
   #chyba{color:#fca5a5;font-size:14px;min-height:18px;margin-top:6px}
   #hlaska{position:fixed;left:10px;right:10px;bottom:90px;z-index:1500;background:#222;border:1px solid #555;border-radius:10px;padding:10px;text-align:center;display:none}
 </style>
@@ -90,6 +99,7 @@
   <button id="hotovo"><b>✓</b>Hotovo</button>
 </div>
 <div id="obal"><div id="mapa"></div>
+  <button id="bTrasy">📁 Trasy</button>
   <div id="vyber"><div class="pin">📍</div><div class="lista"><button id="vZrusit">Zrušit</button><button id="vTady" class="on">Vybrat tohle místo</button></div></div>
 </div>
 <div id="dole">
@@ -100,6 +110,13 @@
   <button id="bMapa"><b>◐</b>Podklad</button>
   <button id="bRezim"><b>🚶</b><span>Pěšky</span></button>
 </div>
+
+<div class="okno" id="oTrasy"><div>
+  <h2>Moje navigace <button data-zavri>Zavřít</button></h2>
+  <div id="cloud"></div>
+  <ul id="trasy"></ul>
+  <div class="radek"><button id="bUloz" class="on">Uložit</button><button id="bUlozJako">Uložit jako novou</button></div>
+</div></div>
 
 <div class="okno" id="oSeznam"><div>
   <h2>Pořadí trasy <button data-zavri>Zavřít</button></h2>
@@ -133,19 +150,24 @@
 <script>
 (function(){
 "use strict";
-var DEN=window.NAV_DEN, SIT=window.NAV_SIT, $=function(id){return document.getElementById(id);};
+var PRIPRAVENA=window.NAV_DEN, SIT=window.NAV_SIT, $=function(id){return document.getElementById(id);};
+function nacti(k,jinak){try{return JSON.parse(localStorage.getItem(k))||jinak;}catch(e){return jinak;}}
+var SEZNAM=nacti('navigace_seznam',{navigace:[],smazane:{}});
+var aktivniId=localStorage.getItem('navigace_aktivni')||'';
+var ULOZENA=SEZNAM.navigace.filter(function(n){return n.id===aktivniId;})[0]||null;
+var DEN=PRIPRAVENA&&(ULOZENA?{den:ULOZENA.id,verze:ULOZENA.zm,body:ULOZENA.body,mimo:ULOZENA.mimo,poradi:ULOZENA.poradi,vlastni:ULOZENA.vlastni}:PRIPRAVENA);
 if(!DEN||!window.L){$('cilNazev').textContent='Nepodařilo se načíst mapu nebo data';return;}
 
 /* ---------- body a stav ---------- */
 var JMENA={613:'Cubchoo',10176:'Darumaka',220:'Swinub',361:'Snorunt',363:'Spheal',459:'Snover',582:'Vanillite'};
 var BODY={}; DEN.body.concat(DEN.mimo).forEach(function(b){BODY[b.id]=b;});
-var KLIC='navigace_'+DEN.den;
-function vychozi(){return {verze:DEN.verze,poradi:DEN.body.map(function(b){return b.id;}),hotove:[],vlastni:[],historie:[],tmava:false};}
+var KLIC='navigace_'+DEN.den;   // postup se pamatuje zvlášť pro každou navigaci
+function vychozi(){return {verze:DEN.verze,poradi:(DEN.poradi||DEN.body.map(function(b){return b.id;})).slice(),hotove:[],vlastni:(DEN.vlastni||[]).slice(),historie:[],tmava:false};}
 var S;
 try{S=JSON.parse(localStorage.getItem(KLIC))||vychozi();}catch(e){S=vychozi();}
 var cekaNovaTrasa=false;
 if(S.verze!==DEN.verze){
-  if(!S.hotove.length&&!S.vlastni.length){var st=S;S=vychozi();S.tmava=st.tmava;S.auto=st.auto;}else cekaNovaTrasa=true;
+  if(!S.hotove.length&&!S.historie.length){var st=S;S=vychozi();S.tmava=st.tmava;S.auto=st.auto;}else cekaNovaTrasa=true;
 }
 S.vlastni.forEach(function(b){BODY[b.id]=b;});
 function uloz(){try{localStorage.setItem(KLIC,JSON.stringify(S));}catch(e){hlaska('Stav se nepodařilo uložit');}}
@@ -280,6 +302,7 @@ function kresli(){
   zbytek=0;for(var j=1;j<S.poradi.length;j++)zbytek+=cesta(BODY[S.poradi[j-1]].ll,BODY[S.poradi[j]].ll).m;
   var vTrase={};S.poradi.forEach(function(id){vTrase[id]=1;});
   DEN.body.concat(DEN.mimo,S.vlastni).forEach(function(b){
+    b=BODY[b.id];
     if(S.hotove.indexOf(b.id)>=0)return;
     znacka(b,b.id===S.poradi[0]?'dalsi':vTrase[b.id]?'':'bod-mimo').addTo(vBody);
   });
@@ -422,6 +445,110 @@ $('bRezim').onclick=function(){
   if(S.auto)hlaska('Autem: zelená cesta k cíli vede po silnicích.');
 };
 rezim();
+
+/* ---------- uložené navigace ---------- */
+var JMENO_PRIPRAVENE=PRIPRAVENA.jmeno||('Mega energie '+PRIPRAVENA.den.split('-').reverse().map(Number).join('. '));
+var cloudText='';
+var GRAPH='https://graph.microsoft.com/v1.0/me/drive/special/approot:/navigace.json:/content';
+// Přihlášení si bere od Pokémon appky (stejný web). Nikdy ho nemaže — patří jí.
+function klicCloudu(){
+  var t=nacti('pgo_cloud_token',null);
+  if(!t)return Promise.resolve(null);
+  if(t.plati>Date.now())return Promise.resolve(t.access);
+  if(!t.refresh)return Promise.resolve(null);
+  var id=(localStorage.getItem('pgo_cloud_client_id')||'6d67d0da-93d1-4a46-8048-9026b2590383').trim();
+  return fetch('https://login.microsoftonline.com/consumers/oauth2/v2.0/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({grant_type:'refresh_token',refresh_token:t.refresh,client_id:id,scope:'Files.ReadWrite.AppFolder offline_access User.Read'}).toString()})
+    .then(function(o){return o.json();}).then(function(n){
+      if(!n.access_token)return null;
+      localStorage.setItem('pgo_cloud_token',JSON.stringify({access:n.access_token,refresh:n.refresh_token||t.refresh,plati:Date.now()+(n.expires_in||3600)*1000-60000}));
+      return n.access_token;
+    });
+}
+function sluc(a,b){
+  var smazane={},podle={};
+  [a,b].forEach(function(z){Object.keys(z.smazane||{}).forEach(function(k){smazane[k]=Math.max(smazane[k]||0,z.smazane[k]);});});
+  (a.navigace||[]).concat(b.navigace||[]).forEach(function(n){if(!podle[n.id]||n.zm>podle[n.id].zm)podle[n.id]=n;});
+  return {navigace:Object.keys(podle).map(function(k){return podle[k];}).filter(function(n){return !(smazane[n.id]>=n.zm);}).sort(function(x,y){return y.zm-x.zm;}),smazane:smazane};
+}
+function otisk(x){return JSON.stringify([x.navigace.map(function(n){return n.id+':'+n.zm;}).sort(),Object.keys(x.smazane||{}).sort()]);}
+var fronta=Promise.resolve();
+function synchronizuj(){
+  fronta=fronta.then(function(){
+    var klic;
+    cloudText='Ověřuji OneDrive…';vypisTrasy();
+    return klicCloudu().then(function(k){
+      klic=k;
+      if(!k){cloudText='Jen v tomhle zařízení. Pro sdílení se přihlas k OneDrivu v <a href="../">Pokémon appce</a> a vrať se sem.';return;}
+      return fetch(GRAPH,{headers:{Authorization:'Bearer '+klic}}).then(function(o){
+        if(o.status===404)return {navigace:[],smazane:{}};
+        if(!o.ok)throw new Error(o.status);        // když nejde přečíst, nic nezapisuj
+        return o.json();
+      }).then(function(vzdalene){
+        SEZNAM=sluc(SEZNAM,vzdalene);localStorage.setItem('navigace_seznam',JSON.stringify(SEZNAM));
+        if(otisk(SEZNAM)===otisk(sluc(vzdalene,{navigace:[],smazane:{}}))){cloudText='Sdíleno přes OneDrive ✓';return;}
+        return fetch(GRAPH,{method:'PUT',headers:{Authorization:'Bearer '+klic,'Content-Type':'application/json'},body:JSON.stringify(SEZNAM)}).then(function(o){
+          if(!o.ok)throw new Error(o.status);cloudText='Sdíleno přes OneDrive ✓';
+        });
+      });
+    }).catch(function(){cloudText='OneDrive teď neodpovídá, změny jsou zatím jen v tomhle zařízení.';}).then(vypisTrasy);
+  });
+  return fronta;
+}
+function ulozSeznam(){try{localStorage.setItem('navigace_seznam',JSON.stringify(SEZNAM));}catch(e){hlaska('Seznam se nepodařilo uložit');}}
+function spust(id){localStorage.setItem('navigace_aktivni',id);location.reload();}
+function vypisTrasy(){
+  $('cloud').innerHTML=cloudText;
+  var ul=$('trasy');ul.textContent='';
+  [null].concat(SEZNAM.navigace).forEach(function(n){
+    var li=document.createElement('li'),ted=n?!!ULOZENA&&n.id===ULOZENA.id:!ULOZENA;
+    li.className=ted?'ted':'';li.dataset.id=n?n.id:'';
+    li.innerHTML='<span class="jm"></span><button data-a="spustit">'+(ted?'Otevřená':'Spustit')+'</button>'+(n?'<button data-a="jmeno">✎</button><button data-a="smazat">🗑</button>':'');
+    var jm=li.querySelector('.jm');jm.textContent=n?n.jmeno:JMENO_PRIPRAVENE;
+    var sm=document.createElement('small');
+    sm.textContent=n?n.poradi.length+' bodů · uloženo '+new Date(n.zm).toLocaleString('cs',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'připravená trasa · '+PRIPRAVENA.body.length+' bodů';
+    jm.appendChild(sm);li.querySelector('[data-a=spustit]').disabled=ted;ul.appendChild(li);
+  });
+  $('bUloz').disabled=!ULOZENA;
+}
+function zaznam(id,jmeno){
+  function cisty(b){return !!b&&b.t!=='c';}
+  var cela=S.hotove.concat(S.poradi).filter(function(x){return BODY[x];});
+  var vTrase={};cela.forEach(function(x){vTrase[x]=1;});
+  var vsechny=DEN.body.concat(DEN.mimo).filter(cisty);
+  return {id:id,jmeno:jmeno,zm:Date.now(),poradi:cela,vlastni:S.vlastni.filter(function(b){return vTrase[b.id];}),
+    body:vsechny.filter(function(b){return vTrase[b.id];}),mimo:vsechny.filter(function(b){return !vTrase[b.id];})};
+}
+function ulozTrasu(n){
+  SEZNAM.navigace=[n].concat(SEZNAM.navigace.filter(function(x){return x.id!==n.id;}));ulozSeznam();
+  var stav=JSON.parse(JSON.stringify(S));stav.verze=n.zm;       // rozchozený postup jde s trasou
+  localStorage.setItem('navigace_'+n.id,JSON.stringify(stav));
+  localStorage.setItem('navigace_aktivni',n.id);ULOZENA=n;DEN.den=n.id;DEN.verze=n.zm;KLIC='navigace_'+n.id;S.verze=n.zm;
+  hlaska('Uloženo: '+n.jmeno);synchronizuj();
+}
+$('bTrasy').onclick=function(){$('oTrasy').classList.add('otevrene');vypisTrasy();synchronizuj();};
+$('bUloz').onclick=function(){if(ULOZENA)ulozTrasu(zaznam(ULOZENA.id,ULOZENA.jmeno));};
+$('bUlozJako').onclick=function(){
+  var jm=(prompt('Jak se má navigace jmenovat?',ULOZENA?ULOZENA.jmeno+' – kopie':JMENO_PRIPRAVENE)||'').trim();
+  if(jm)ulozTrasu(zaznam('n'+Date.now(),jm));
+};
+$('trasy').addEventListener('click',function(ev){
+  var t=ev.target.closest('button');if(!t)return;
+  var id=t.closest('li').dataset.id,a=t.dataset.a,n=SEZNAM.navigace.filter(function(x){return x.id===id;})[0];
+  if(a==='spustit'){spust(id);return;}
+  if(!n)return;
+  if(a==='jmeno'){
+    var jm=(prompt('Nové jméno',n.jmeno)||'').trim();if(!jm)return;
+    n.jmeno=jm;n.zm=Date.now();
+    if(ULOZENA&&ULOZENA.id===id){S.verze=DEN.verze=n.zm;uloz();}
+  }else{
+    if(!confirm('Smazat navigaci „'+n.jmeno+'“?'))return;
+    SEZNAM.navigace=SEZNAM.navigace.filter(function(x){return x.id!==id;});SEZNAM.smazane[id]=Date.now();
+    if(ULOZENA&&ULOZENA.id===id){ulozSeznam();vypisTrasy();synchronizuj().then(function(){spust('');});return;}
+  }
+  ulozSeznam();vypisTrasy();synchronizuj();
+});
+synchronizuj();
 
 /* ---------- ovládání ---------- */
 $('hotovo').onclick=function(){if(S.poradi[0])odskrtni(S.poradi[0]);};
