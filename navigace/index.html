@@ -233,13 +233,75 @@ function cesta(p,q){
   return {body:[p].concat(r.body,[q]),m:r.m+a.d+b.d};
 }
 
+/* ---------- trasa jen do dosahu ---------- */
+// Zastávku jde točit z dálky, takže čára nemusí až na ni. U každého bodu se vybere
+// takové místo v dosahu, aby byla celá trasa nejkratší.
+var DOSAH={m:60,i:60,c:40,t:0};
+var kandPamet={};
+function kandidati(b){
+  var k=kandPamet[b.id];
+  if(k!==undefined)return k;
+  var R=DOSAH[b.t]||0;k=[];
+  if(R)for(var i=0;i<uzly.length;i++)if(m(b.ll,uzly[i])<=R)k.push([i,0]);
+  if(!k.length){var n=nejblizsiUzel(b.ll);k=n.d<=250?[[n.i,n.d]]:null;}   // přesný bod, nebo mimo stažené cesty
+  return kandPamet[b.id]=k;
+}
+function halda(){
+  var h=[];
+  return {plna:function(){return h.length>0;},
+    push:function(x){h.push(x);var i=h.length-1;while(i){var j=(i-1)>>1;if(h[j][0]<=x[0])break;h[i]=h[j];i=j;}h[i]=x;},
+    pop:function(){var top=h[0],x=h.pop(),n=h.length;if(n){var i=0;for(;;){var l=2*i+1;if(l>=n)break;if(l+1<n&&h[l+1][0]<h[l][0])l++;if(h[l][0]>=x[0])break;h[i]=h[l];i=l;}h[i]=x;}return top;}};
+}
+function usekyTrasy(idcka){
+  var cile=idcka.map(function(id){return BODY[id];}),useky=[],body={};
+  var i=0;
+  while(i<cile.length){
+    if(!kandidati(cile[i])){                                   // bod mimo cesty: přímá čára
+      body[cile[i].id]=cile[i].ll;
+      if(i)useky[i-1]=cesta(body[cile[i-1].id],cile[i].ll);
+      i++;continue;
+    }
+    var od=i,ceny=new Map(),kroky=[];
+    kandidati(cile[i]).forEach(function(c){ceny.set(c[0],c[1]);});
+    for(i=od+1;i<cile.length&&kandidati(cile[i]);i++){
+      var g=new Map(ceny),zpet=new Map(),h=halda(),zbyva=new Set(kandidati(cile[i]).map(function(c){return c[0];}));
+      ceny.forEach(function(d,v){h.push([d,v]);});
+      while(h.plna()&&zbyva.size){
+        var x=h.pop(),v=x[1];if(x[0]>g.get(v))continue;
+        zbyva.delete(v);
+        hrany[v].forEach(function(e){var nd=x[0]+e[1];if(!g.has(e[0])||nd<g.get(e[0])){g.set(e[0],nd);zpet.set(e[0],v);h.push([nd,e[0]]);}});
+      }
+      var dalsi=new Map();
+      kandidati(cile[i]).forEach(function(c){if(g.has(c[0]))dalsi.set(c[0],g.get(c[0])+c[1]);});
+      kroky.push({zpet:zpet,g:g});ceny=dalsi;
+    }
+    // zpětně: kde skončit a kudy se tam šlo
+    var konec=null,nej=1e12;ceny.forEach(function(d,v){if(d<nej){nej=d;konec=v;}});
+    var presne=function(b,u){return DOSAH[b.t]?[uzly[u]]:[uzly[u],b.ll];};
+    body[cile[i-1].id]=DOSAH[cile[i-1].t]?uzly[konec]:cile[i-1].ll;
+    for(var j=i-1;j>od;j--){
+      var k=kroky[j-od-1],u=konec,cara=presne(cile[j],konec);
+      while(k.zpet.has(u)){u=k.zpet.get(u);cara.unshift(uzly[u]);}
+      var delkaUseku=0;for(var q=1;q<cara.length;q++)delkaUseku+=m(cara[q-1],cara[q]);
+      useky[j-1]={body:cara,m:delkaUseku};
+      konec=u;body[cile[j-1].id]=DOSAH[cile[j-1].t]?uzly[u]:cile[j-1].ll;
+    }
+    if(od){var p=cesta(body[cile[od-1].id],body[cile[od].id]);useky[od-1]=p;}
+  }
+  return {useky:useky,body:body};
+}
+var TRASA={useky:[],body:{}};
+
 /* ---------- cesta od tebe k cíli ---------- */
 // Uvnitř stažených pěších cest se počítá v telefonu. Mimo ně a autem se ptá
 // veřejného plánovače tras nad OpenStreetMap.
 var sitova={klic:'',start:null,cas:0,vysledek:null};
 function vSiti(p){return nejblizsiUzel(p).d<=250;}
 function kCili(od,b){
-  if(!S.auto&&vSiti(od)&&vSiti(b.ll))return cesta(od,b.ll);
+  if(!S.auto&&vSiti(od)&&vSiti(b.ll)){
+    if(m(od,b.ll)<=(DOSAH[b.t]||0))return {body:[od,b.ll],m:0};       // už na něj dosáhneš
+    return cesta(od,TRASA.body[b.id]||b.ll);
+  }
   var klic=b.id+(S.auto?'a':'p'),ted=Date.now();
   if(sitova.klic!==klic||(m(od,sitova.start)>80&&ted-sitova.cas>15000)||(!sitova.vysledek&&ted-sitova.cas>30000)){
     if(sitova.klic!==klic)sitova.vysledek=null;
@@ -313,10 +375,12 @@ function znacka(b,cls){
 }
 function kresli(){
   vCary.clearLayers();vBody.clearLayers();
-  var cara=[];
-  for(var i=1;i<S.poradi.length;i++)cara.push(cesta(BODY[S.poradi[i-1]].ll,BODY[S.poradi[i]].ll).body);
+  TRASA=usekyTrasy(S.poradi);window.__trasa=TRASA;
+  var cara=TRASA.useky.map(function(u){return u.body;});
   if(cara.length)L.polyline(cara,{color:'#2563eb',weight:4,opacity:.75}).addTo(vCary);
-  zbytek=0;for(var j=1;j<S.poradi.length;j++)zbytek+=cesta(BODY[S.poradi[j-1]].ll,BODY[S.poradi[j]].ll).m;
+  zbytek=TRASA.useky.reduce(function(a,u){return a+u.m;},0);
+  var prvni=BODY[S.poradi[0]];
+  if(prvni&&DOSAH[prvni.t])L.circle(prvni.ll,{radius:DOSAH[prvni.t],color:'#16a34a',weight:1,fillOpacity:.08,interactive:false}).addTo(vCary);
   var vTrase={};S.poradi.forEach(function(id){vTrase[id]=1;});
   DEN.body.concat(DEN.mimo,S.vlastni).forEach(function(b){
     b=BODY[b.id];
@@ -348,8 +412,9 @@ function stavCile(){
   smerCile=(Math.atan2((k.lng-poloha[1])*72700,(k.lat-poloha[0])*111200)*180/Math.PI+360)%360;
   otocSipku();
   var d=primo<40?Math.round(primo):Math.round(delka/10)*10;
-  $('cilKde').textContent=(d>=1000?km(d)+' km':d+' m')+' k cíli\n'+souhrn(delka);
-  $('hotovo').classList.toggle('blizko',primo<45);
+  var vDosahu=primo<=(DOSAH[b.t]||0);
+  $('cilKde').textContent=(vDosahu?'v dosahu · '+Math.round(primo)+' m':(d>=1000?km(d)+' km':d+' m')+' k cíli')+'\n'+souhrn(delka);
+  $('hotovo').classList.toggle('blizko',primo<=(DOSAH[b.t]||45));
 }
 
 /* ---------- úpravy pořadí ---------- */
@@ -374,7 +439,7 @@ function seznam(){
   var ul=$('seznam'),kde=ul.scrollTop;ul.textContent='';
   var soucet=0;
   S.poradi.forEach(function(id,i){
-    var usek=i?cesta(BODY[S.poradi[i-1]].ll,BODY[id].ll).m:poloha?(delka||cesta(poloha,BODY[id].ll).m):0;soucet+=usek;
+    var usek=i?TRASA.useky[i-1].m:poloha?delka:0;soucet+=usek;
     var b=BODY[id],li=document.createElement('li');li.dataset.id=id;
     li.innerHTML='<span class="uchop">≡</span><span class="jm"></span><button data-a="hned">Hned</button><button data-a="nahoru">▲</button><button data-a="dolu">▼</button><button data-a="pryc">✕</button>';
     var jm=li.querySelector('.jm');jm.textContent=(i+1)+'. '+nazev(b);
