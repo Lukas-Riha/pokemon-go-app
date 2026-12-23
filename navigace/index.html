@@ -168,7 +168,11 @@ function je(id){return SEZNAM.navigace.some(function(n){return n.id===id;});}
 if(zOdkazu&&je(zOdkazu)){aktivniId=zOdkazu;localStorage.setItem('navigace_aktivni',zOdkazu);zOdkazu='';}
 function adresa(id){history.replaceState(null,'',location.pathname+'#'+(id||KOD));}
 var ULOZENA=SEZNAM.navigace.filter(function(n){return n.id===aktivniId;})[0]||null;
-var DEN=PRIPRAVENA&&(ULOZENA?{den:ULOZENA.id,verze:ULOZENA.zm,body:ULOZENA.body,mimo:ULOZENA.mimo,poradi:ULOZENA.poradi,vlastni:ULOZENA.vlastni}:PRIPRAVENA);
+var ZAKLAD=PRIPRAVENA?PRIPRAVENA.den+'|'+PRIPRAVENA.verze:'';
+function upravenaDnesni(){return SEZNAM.navigace.filter(function(n){return n.id===KOD&&n.zaklad===ZAKLAD;})[0]||null;}
+if(!aktivniId||aktivniId===KOD)ULOZENA=upravenaDnesni();
+function klicStavu(id){return 'navigace_'+(id===KOD?PRIPRAVENA.den:id);}
+var DEN=PRIPRAVENA&&(ULOZENA?{den:ULOZENA.id===KOD?PRIPRAVENA.den:ULOZENA.id,verze:ULOZENA.zm,body:ULOZENA.body,mimo:ULOZENA.mimo,poradi:ULOZENA.poradi,vlastni:ULOZENA.vlastni}:PRIPRAVENA);
 if(!DEN||!window.L){$('cilNazev').textContent='Nepodařilo se načíst mapu nebo data';return;}
 
 /* ---------- body a stav ---------- */
@@ -520,13 +524,14 @@ function novyKod(){var k;do{k=Math.random().toString(36).slice(2,6);}while(k.len
 function vypisTrasy(){
   $('cloud').innerHTML=cloudText;
   var ul=$('trasy');ul.textContent='';
-  [null].concat(SEZNAM.navigace).forEach(function(n){
-    var li=document.createElement('li'),ted=!DOMU&&(n?!!ULOZENA&&n.id===ULOZENA.id:!ULOZENA);
+  var uprava=upravenaDnesni();
+  [null].concat(SEZNAM.navigace.filter(function(n){return n.id!==KOD;})).forEach(function(n){
+    var li=document.createElement('li'),ted=!DOMU&&(n?!!ULOZENA&&n.id===ULOZENA.id:!ULOZENA||ULOZENA.id===KOD);
     li.className=ted?'ted':'';li.dataset.id=n?n.id:'';
-    li.innerHTML='<span class="jm"></span><button data-a="spustit">'+(ted?'Otevřená':'Spustit')+'</button>'+(n?'<button data-a="jmeno">✎</button><button data-a="smazat">🗑</button>':'');
+    li.innerHTML='<span class="jm"></span><button data-a="spustit">'+(ted?'Otevřená':'Spustit')+'</button>'+(n?'<button data-a="jmeno">✎</button><button data-a="smazat">🗑</button>':uprava?'<button data-a="puvodni">↺</button>':'');
     var jm=li.querySelector('.jm');jm.textContent=n?n.jmeno:JMENO_PRIPRAVENE;
     var sm=document.createElement('small');
-    sm.textContent=n?'#'+n.id+' · '+n.poradi.length+' bodů · uloženo '+new Date(n.zm).toLocaleString('cs',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'#'+KOD+' · připravená trasa · '+PRIPRAVENA.body.length+' bodů';
+    sm.textContent=n?'#'+n.id+' · '+n.poradi.length+' bodů · uloženo '+new Date(n.zm).toLocaleString('cs',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'#'+KOD+(uprava?' · upravená · '+uprava.poradi.length+' bodů':' · připravená trasa · '+PRIPRAVENA.body.length+' bodů');
     jm.appendChild(sm);li.querySelector('[data-a=spustit]').disabled=ted;ul.appendChild(li);
   });
 }
@@ -535,19 +540,19 @@ function zaznam(id,jmeno){
   var cela=S.hotove.concat(S.poradi).filter(function(x){return BODY[x];});
   var vTrase={};cela.forEach(function(x){vTrase[x]=1;});
   var vsechny=DEN.body.concat(DEN.mimo).filter(cisty);
-  return {id:id,jmeno:jmeno,zm:Date.now(),poradi:cela,vlastni:S.vlastni.filter(function(b){return vTrase[b.id];}),
+  return {id:id,jmeno:jmeno,zaklad:id===KOD?ZAKLAD:undefined,zm:Date.now(),poradi:cela,vlastni:S.vlastni.filter(function(b){return vTrase[b.id];}),
     body:vsechny.filter(function(b){return vTrase[b.id];}),mimo:vsechny.filter(function(b){return !vTrase[b.id];})};
 }
 function ulozTrasu(n){
   SEZNAM.navigace=[n].concat(SEZNAM.navigace.filter(function(x){return x.id!==n.id;}));ulozSeznam();
   var stav=JSON.parse(JSON.stringify(S));stav.verze=n.zm;       // rozchozený postup jde s trasou
-  localStorage.setItem('navigace_'+n.id,JSON.stringify(stav));
-  localStorage.setItem('navigace_aktivni',n.id);adresa(n.id);ULOZENA=n;DEN.den=n.id;DEN.verze=n.zm;KLIC='navigace_'+n.id;S.verze=n.zm;
+  localStorage.setItem(klicStavu(n.id),JSON.stringify(stav));
+  localStorage.setItem('navigace_aktivni',n.id);adresa(n.id);ULOZENA=n;KLIC=klicStavu(n.id);DEN.den=n.id===KOD?PRIPRAVENA.den:n.id;DEN.verze=n.zm;S.verze=n.zm;
   hlaska('Ukládám „'+n.jmeno+'“…');return synchronizuj();
 }
-$('bTrasy').onclick=function(){$('bUloz').style.display=ULOZENA?'':'none';$('oUlozit').classList.add('otevrene');};
+$('bTrasy').onclick=function(){$('oUlozit').classList.add('otevrene');};
 $('bBezUlozeni').onclick=naSeznam;
-$('bUloz').onclick=function(){if(ULOZENA)ulozTrasu(zaznam(ULOZENA.id,ULOZENA.jmeno)).then(naSeznam);};
+$('bUloz').onclick=function(){ulozTrasu(zaznam(ULOZENA?ULOZENA.id:KOD,ULOZENA?ULOZENA.jmeno:JMENO_PRIPRAVENE)).then(naSeznam);};
 $('bUlozJako').onclick=function(){
   var jm=(prompt('Jak se má navigace jmenovat?',ULOZENA?ULOZENA.jmeno+' – kopie':JMENO_PRIPRAVENE)||'').trim();
   if(jm)ulozTrasu(zaznam(novyKod(),jm)).then(naSeznam);
@@ -556,6 +561,11 @@ $('trasy').addEventListener('click',function(ev){
   var t=ev.target.closest('button');if(!t)return;
   var id=t.closest('li').dataset.id,a=t.dataset.a,n=SEZNAM.navigace.filter(function(x){return x.id===id;})[0];
   if(a==='spustit'){spust(id);return;}
+  if(a==='puvodni'){
+    if(!confirm('Vrátit dnešní trasu do původní podoby? Smažou se úpravy i odškrtnuté body.'))return;
+    SEZNAM.navigace=SEZNAM.navigace.filter(function(x){return x.id!==KOD;});SEZNAM.smazane[KOD]=Date.now();
+    localStorage.removeItem(klicStavu(KOD));ulozSeznam();synchronizuj().then(naSeznam);return;
+  }
   if(!n)return;
   if(a==='jmeno'){
     var jm=(prompt('Nové jméno',n.jmeno)||'').trim();if(!jm)return;
@@ -571,6 +581,10 @@ $('trasy').addEventListener('click',function(ev){
 // odkaz na trasu, kterou tohle zařízení ještě nezná: nejdřív ji stáhnout
 synchronizuj().then(function(){
   if(DOMU)return;
+  if(!aktivniId&&!ULOZENA&&upravenaDnesni()){
+    if(!S.hotove.length&&!S.historie.length)location.reload();else hlaska('Dnešní trasa je upravená jinde. Obnov stránku a dej Pořadí → Začít znovu.');
+    return;
+  }
   if(!zOdkazu){adresa(ULOZENA?ULOZENA.id:'');return;}
   if(je(zOdkazu))spust(zOdkazu);else hlaska('Trasu z odkazu v seznamu nemám. Zkontroluj přihlášení v 📁 Trasy.');
 });
