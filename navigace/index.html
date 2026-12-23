@@ -182,11 +182,13 @@ var KLIC='navigace_'+DEN.den;   // postup se pamatuje zvlášť pro každou navi
 function vychozi(){return {verze:DEN.verze,poradi:(DEN.poradi||DEN.body.map(function(b){return b.id;})).slice(),hotove:[],vlastni:(DEN.vlastni||[]).slice(),historie:[],tmava:false};}
 var S;
 try{S=JSON.parse(localStorage.getItem(KLIC))||vychozi();}catch(e){S=vychozi();}
+var PUVODNI={};DEN.body.concat(DEN.mimo).forEach(function(b){PUVODNI[b.id]=b.ll;});
+function uplatniPosuny(){S.posun=S.posun||{};DEN.body.concat(DEN.mimo).forEach(function(b){b.ll=S.posun[b.id]||PUVODNI[b.id];});}
 var cekaNovaTrasa=false;
 if(S.verze!==DEN.verze){
   if(!S.hotove.length&&!S.historie.length){var st=S;S=vychozi();S.tmava=st.tmava;S.auto=st.auto;}else cekaNovaTrasa=true;
 }
-S.vlastni.forEach(function(b){BODY[b.id]=b;});
+uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});
 function uloz(){try{localStorage.setItem(KLIC,JSON.stringify(S));}catch(e){hlaska('Stav se nepodařilo uložit');}}
 var ZNACKY={hundo:['Hundo','#facc15'],nundo:['Nundo','#86efac'],xxl:['XXL','#3b82f6'],pvp:['PvP','#ef4444']};
 var DRUHY=window.NAV_JMENA||[];
@@ -236,7 +238,7 @@ function cesta(p,q){
 /* ---------- trasa jen do dosahu ---------- */
 // Zastávku jde točit z dálky, takže čára nemusí až na ni. U každého bodu se vybere
 // takové místo v dosahu, aby byla celá trasa nejkratší.
-var DOSAH={m:60,i:60,c:40,t:0};
+var DOSAH={m:60,i:60,c:0,t:0};
 var kandPamet={};
 function kandidati(b){
   var k=kandPamet[b.id];
@@ -282,6 +284,7 @@ function usekyTrasy(idcka){
     for(var j=i-1;j>od;j--){
       var k=kroky[j-od-1],u=konec,cara=presne(cile[j],konec);
       while(k.zpet.has(u)){u=k.zpet.get(u);cara.unshift(uzly[u]);}
+      if(!DOSAH[cile[j-1].t])cara.unshift(cile[j-1].ll);
       var delkaUseku=0;for(var q=1;q<cara.length;q++)delkaUseku+=m(cara[q-1],cara[q]);
       useky[j-1]={body:cara,m:delkaUseku};
       konec=u;body[cile[j-1].id]=DOSAH[cile[j-1].t]?uzly[u]:cile[j-1].ll;
@@ -365,10 +368,10 @@ function znacka(b,cls){
     function tl(t,f){var x=document.createElement('button');x.textContent=t;x.onclick=function(){mapa.closePopup();f();};el.appendChild(x);}
     tl('Jít sem teď',function(){presun(b.id,0);});
     tl('✓ Hotovo',function(){odskrtni(b.id);});
+    tl('✥ Posunout',function(){zacniPosun(b.id);});
     if(v<0)tl('Zařadit po cestě',function(){zarad(b.id);});
     else tl('Vyřadit z trasy',function(){zmena(function(){S.poradi.splice(v,1);});});
     if(b.t==='c')tl('Smazat bod',function(){zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==b.id;});S.vlastni=S.vlastni.filter(function(x){return x.id!==b.id;});});});
-    var o=document.createElement('a');o.href='geo:'+b.ll[0]+','+b.ll[1]+'?q='+b.ll[0]+','+b.ll[1];o.textContent='Otevřít v jiné mapě';o.style.cssText='display:block;margin-top:8px';el.appendChild(o);
     return el;
   });
   return mk;
@@ -419,7 +422,7 @@ function stavCile(){
 
 /* ---------- úpravy pořadí ---------- */
 function zmena(f){
-  S.historie.push(JSON.stringify([S.poradi,S.hotove,S.vlastni]));if(S.historie.length>30)S.historie.shift();
+  S.historie.push(JSON.stringify([S.poradi,S.hotove,S.vlastni,S.posun]));if(S.historie.length>30)S.historie.shift();
   f();posledniCil=null;uloz();kresli();if($('oSeznam').classList.contains('otevrene'))seznam();
 }
 function presun(id,kam){zmena(function(){
@@ -514,10 +517,27 @@ $('jmeno').addEventListener('input',function(){
 
 /* ---------- výběr místa z mapy ---------- */
 function vyber(zapnout){$('vyber').classList.toggle('otevrene',zapnout);$('oVlozit').classList.toggle('otevrene',!zapnout);}
+var presouvany=null;
+function zacniPosun(id){
+  presouvany=id;sleduj=false;$('bSleduj').classList.remove('on');
+  mapa.setView(BODY[id].ll,Math.max(mapa.getZoom(),18),{animate:false});
+  $('vTady').textContent='Přesunout sem';$('vyber').classList.add('otevrene');
+}
+function konecPosunu(){presouvany=null;$('vTady').textContent='Vybrat tohle místo';$('vyber').classList.remove('otevrene');}
+function posun(id,ll){
+  zmena(function(){
+    var vl=S.vlastni.map(function(x){return x.id;}).indexOf(id);
+    if(vl>=0)BODY[id]=S.vlastni[vl]=Object.assign({},S.vlastni[vl],{ll:ll});
+    else{S.posun=Object.assign({},S.posun);S.posun[id]=ll;uplatniPosuny();}
+    delete kandPamet[id];
+  });
+}
 $('bZMapy').onclick=function(){sleduj=false;$('bSleduj').classList.remove('on');vyber(true);};
-$('vZrusit').onclick=function(){vyber(false);};
+$('vZrusit').onclick=function(){if(presouvany)konecPosunu();else vyber(false);};
 $('vTady').onclick=function(){
-  var c=mapa.getCenter();$('sour').value=c.lat.toFixed(6)+', '+c.lng.toFixed(6);$('chyba').textContent='';vyber(false);
+  var c=mapa.getCenter();
+  if(presouvany){var id=presouvany;konecPosunu();posun(id,[+c.lat.toFixed(6),+c.lng.toFixed(6)]);hlaska('Bod posunut. Zpět ho vrátí.');return;}
+  $('sour').value=c.lat.toFixed(6)+', '+c.lng.toFixed(6);$('chyba').textContent='';vyber(false);
 };
 
 /* ---------- pěšky / autem ---------- */
@@ -663,7 +683,7 @@ if(DOMU){
 $('hotovo').onclick=function(){if(S.poradi[0])odskrtni(S.poradi[0]);};
 $('bZpet').onclick=function(){
   var h=S.historie.pop();if(!h){hlaska('Není co vracet');return;}
-  var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.vlastni.forEach(function(b){BODY[b.id]=b;});posledniCil=null;uloz();kresli();
+  var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.posun=x[3]||{};uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});kandPamet={};posledniCil=null;uloz();kresli();
 };
 $('bSleduj').onclick=function(){sleduj=!sleduj;this.classList.toggle('on',sleduj);if(sleduj&&poloha)mapa.setView(poloha,Math.max(mapa.getZoom(),17));if(!poloha)hlaska('Ještě nemám polohu. Zkontroluj, že je povolená.');};
 mapa.on('dragstart',function(){sleduj=false;$('bSleduj').classList.remove('on');});
@@ -675,7 +695,7 @@ $('bHned').onclick=function(){pridej(0);};
 $('bNaPozici').onclick=function(){pridej((parseInt($('pozice').value,10)||1)-1);};
 $('bReset').onclick=function(){
   if(!confirm('Smazat odškrtnuté body i vlastní souřadnice a začít od původní trasy?'))return;
-  var t=S.tmava;S=vychozi();S.tmava=t;posledniCil=null;uloz();kresli();seznam();
+  var t=S.tmava;S=vychozi();S.tmava=t;uplatniPosuny();kandPamet={};posledniCil=null;uloz();kresli();seznam();
 };
 document.querySelectorAll('[data-zavri]').forEach(function(x){x.onclick=function(){x.closest('.okno').classList.remove('otevrene');};});
 
