@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 const sh = c => execSync(c).toString();
 const s = sh("adb shell cat /proc/net/unix").match(/webview_devtools_remote_\d+/)[0];
 sh("adb forward tcp:9333 localabstract:" + s);
-const t = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(x => x.url.includes("navigace-3d"));
+const t = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(x => x.url.includes("/navigace/"));
 const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => w.onopen = r);
 let n = 0; const dej = (method, params) => new Promise(r => { const id = ++n; w.addEventListener("message", e => { const d = JSON.parse(e.data); if (d.id === id) r(d.result); }); w.send(JSON.stringify({ id, method, params })); });
 const js = async x => (await dej("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true })).result.value;
