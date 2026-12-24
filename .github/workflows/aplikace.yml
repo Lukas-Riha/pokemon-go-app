@@ -1,0 +1,27 @@
+# Sestaví mobilní aplikaci Navigace a dá ji ke stažení do Releases. Spouští se jen z větve navigace-aplikace.
+name: Navigace - aplikace
+on:
+  push:
+    branches: [navigace-aplikace]
+permissions:
+  contents: write
+jobs:
+  sestavit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sestavit a podepsat
+        env:
+          KLIC_B64: ${{ secrets.NAVIGACE_KLIC }}
+          KLIC_HESLO: ${{ secrets.NAVIGACE_KLIC_HESLO }}
+          VERZE: ${{ github.run_number }}
+        run: |
+          export KLIC="$RUNNER_TEMP/klic.p12"
+          echo "$KLIC_B64" | base64 -d > "$KLIC"
+          bash sestav.sh
+          rm -f "$KLIC"
+      - name: Vydat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "navigace-$GITHUB_RUN_NUMBER" out/navigace.apk --target "$GITHUB_SHA" --prerelease --title "Navigace 1.$GITHUB_RUN_NUMBER" --notes "Mobilní aplikace k navigaci po trase."

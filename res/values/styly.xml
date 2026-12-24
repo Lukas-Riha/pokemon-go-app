@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Vzhled" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/tma</item>
+    <item name="android:statusBarColor">@color/tma</item>
+    <item name="android:navigationBarColor">@color/tma</item>
+  </style>
+  <color name="tma">#12161c</color>
+</resources>

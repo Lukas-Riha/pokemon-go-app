@@ -1,0 +1,227 @@
+package cz.brno.navigace;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.drawable.Icon;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Když je mapa schovaná, drží v oznámení další zastávku, směr a vzdálenost. */
+public class Pruvodce extends Service implements LocationListener, SensorEventListener {
+    static final String HOTOVO = "hotovo", KONEC = "konec", VYPNOUT = "vypnout";
+    static volatile boolean bezi;
+    private static final int CISLO = 1;
+    private JSONObject trasa;
+    private Location tady;
+    private float natoceni = Float.NaN;     // kam míří telefon
+    private String ohlaseno = "", naposled = "";
+    private long casOznameni;
+    private boolean posloucham;
+
+    static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
+    static boolean maTrasu(Context c) {
+        try { return new JSONObject(pamet(c).getString("trasa", "{}")).getJSONArray("stanice").length() > 0; } catch (JSONException e) { return false; }
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int f, int id) {
+        String co = i == null ? null : i.getAction();
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("trasa", "Průběh trasy", NotificationManager.IMPORTANCE_LOW));
+        try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); }
+        if (HOTOVO.equals(co)) hotovo();
+        Notification n = oznameni();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(CISLO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(CISLO, n);
+        bezi = true;
+        if (KONEC.equals(co) || VYPNOUT.equals(co) || dalsi() == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY; }
+        poslouchej();
+        return START_NOT_STICKY;
+    }
+
+    private void poslouchej() {
+        if (posloucham) return;
+        posloucham = true;
+        LocationManager lm = getSystemService(LocationManager.class);
+        try {
+            if (tady == null) tady = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            String zdroj = Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER) ? LocationManager.FUSED_PROVIDER : LocationManager.GPS_PROVIDER;
+            lm.requestLocationUpdates(zdroj, 2000, 3, this);
+        } catch (SecurityException e) { stopSelf(); return; }
+        SensorManager sm = getSystemService(SensorManager.class);
+        Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (s != null) sm.registerListener(this, s, 500000);
+        obnov(true);
+    }
+
+    @Override public void onDestroy() {
+        bezi = false;
+        getSystemService(LocationManager.class).removeUpdates(this);
+        getSystemService(SensorManager.class).unregisterListener(this);
+        super.onDestroy();
+    }
+
+    @Override public void onLocationChanged(Location l) {
+        tady = l;
+        try {                                // stopa pro mapu, ať po návratu sedí ušlé kilometry
+            if (l.getAccuracy() <= 40) {
+                JSONArray a = new JSONArray(pamet(this).getString("stopa", "[]"));
+                JSONArray p = a.length() > 0 ? a.getJSONArray(a.length() - 1) : null;
+                if (a.length() < 5000 && (p == null || metru(p.getDouble(0), p.getDouble(1), l.getLatitude(), l.getLongitude()) >= 10)) {
+                    a.put(new JSONArray().put(l.getLatitude()).put(l.getLongitude()).put((double) l.getAccuracy()).put(System.currentTimeMillis()));
+                    pamet(this).edit().putString("stopa", a.toString()).apply();
+                }
+            }
+        } catch (JSONException e) { pamet(this).edit().remove("stopa").apply(); }
+        JSONObject s = dalsi();
+        if (s != null && !Mapa.vidno && metru(l.getLatitude(), l.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20) && !ohlaseno.equals(s.optString("id"))) {
+            ohlaseno = s.optString("id");
+            if (trasa.optBoolean("vibrace", true)) getSystemService(Vibrator.class).vibrate(VibrationEffect.createWaveform(new long[]{0, 140, 90, 140}, -1));
+        }
+        obnov(true);
+    }
+    @Override public void onStatusChanged(String p, int s, Bundle b) { }
+    @Override public void onProviderEnabled(String p) { }
+    @Override public void onProviderDisabled(String p) { }
+
+    @Override public void onSensorChanged(SensorEvent e) {
+        float[] r = new float[9], o = new float[3];
+        SensorManager.getRotationMatrixFromVector(r, e.values);
+        SensorManager.getOrientation(r, o);
+        natoceni = (float) Math.toDegrees(o[0]);
+        obnov(false);
+    }
+    @Override public void onAccuracyChanged(Sensor s, int p) { }
+
+    private JSONObject dalsi() { JSONArray a = trasa.optJSONArray("stanice"); return a == null ? null : a.optJSONObject(0); }
+
+    private void hotovo() {
+        JSONArray a = trasa.optJSONArray("stanice");
+        if (a == null || a.length() == 0) return;
+        try {
+            JSONArray h = new JSONArray(pamet(this).getString("hotove", "[]"));
+            h.put(a.getJSONObject(0).get("id"));
+            a.remove(0);
+            trasa.put("hotovo", trasa.optInt("hotovo") + 1);
+            pamet(this).edit().putString("hotove", h.toString()).putString("trasa", trasa.toString()).apply();
+        } catch (JSONException e) { /* poškozený záznam: mapa si po návratu pošle nový */ }
+        naposled = "";
+    }
+
+    static double metru(double a1, double o1, double a2, double o2) {
+        double x = (o2 - o1) * 111320 * Math.cos(Math.toRadians((a1 + a2) / 2)), y = (a2 - a1) * 111320;
+        return Math.hypot(x, y);
+    }
+
+    /** {metry po cestě, azimut kam teď jít} */
+    static double[] cesta(double la, double lo, JSONObject s) {
+        double cla = s.optDouble("la"), clo = s.optDouble("lo"), kx = 111320 * Math.cos(Math.toRadians(la)), ky = 111320;
+        double tx = (clo - lo) * kx, ty = (cla - la) * ky, delka = Math.hypot(tx, ty);
+        JSONArray c = s.optJSONArray("cara");
+        int n = c == null ? 0 : c.length();
+        if (n > 1) {
+            double[] x = new double[n], y = new double[n];
+            for (int i = 0; i < n; i++) { JSONArray p = c.optJSONArray(i); x[i] = (p.optDouble(1) - lo) * kx; y[i] = (p.optDouble(0) - la) * ky; }
+            double nej = 1e9, px = 0, py = 0; int usek = 0;
+            for (int i = 0; i < n - 1; i++) {
+                double dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], l = dx * dx + dy * dy, t = l > 0 ? Math.max(0, Math.min(1, -(x[i] * dx + y[i] * dy) / l)) : 0;
+                double qx = x[i] + dx * t, qy = y[i] + dy * t, d = Math.hypot(qx, qy);
+                if (d < nej) { nej = d; usek = i; px = qx; py = qy; }
+            }
+            double m = nej, pred = 25, ax = px, ay = py; boolean mam = false;
+            for (int i = usek + 1; i < n; i++) {
+                double l = Math.hypot(x[i] - ax, y[i] - ay);
+                if (!mam) { if (l >= pred) { tx = ax + (x[i] - ax) * pred / l; ty = ay + (y[i] - ay) * pred / l; mam = true; } else { pred -= l; tx = x[i]; ty = y[i]; } }
+                m += l; ax = x[i]; ay = y[i];
+            }
+            delka = m + Math.hypot((clo - lo) * kx - ax, (cla - la) * ky - ay);
+        }
+        return new double[]{delka, Math.toDegrees(Math.atan2(tx, ty))};
+    }
+
+    static String delka(double m) {
+        return m >= 1000 ? String.format(new java.util.Locale("cs"), "%.1f km", m / 1000) : (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10) + " m";
+    }
+
+    private String nadpis; private int smer = -1;
+
+    private void spocti(JSONObject s) {
+        smer = -1;
+        if (tady == null) { nadpis = "Hledám polohu…"; return; }
+        double[] c = cesta(tady.getLatitude(), tady.getLongitude(), s);
+        boolean vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
+        float kam = tady.hasSpeed() && tady.getSpeed() > 0.8f && tady.hasBearing() ? tady.getBearing() : natoceni;   // za chůze i s telefonem v kapse
+        if (!Float.isNaN(kam)) smer = (int) (Math.round((((c[1] - kam) % 360 + 360) % 360) / 45) % 8);
+        nadpis = (vDosahu ? "V dosahu" : delka(c[0])) + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));
+    }
+
+    private void obnov(boolean hned) {
+        JSONObject s = dalsi();
+        long ted = SystemClock.elapsedRealtime();
+        if (s == null || Mapa.vidno || ted - casOznameni < (hned ? 900 : 2500)) return;
+        spocti(s);
+        String nove = nadpis + s.optString("id");
+        if (nove.equals(naposled)) return;
+        naposled = nove; casOznameni = ted;
+        getSystemService(NotificationManager.class).notify(CISLO, oznameni());
+    }
+
+    private PendingIntent akce(String co) {
+        return PendingIntent.getService(this, co.hashCode(), new Intent(this, Pruvodce.class).setAction(co), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private Notification oznameni() {
+        JSONObject s = dalsi();
+        Notification.Builder b = new Notification.Builder(this, "trasa").setSmallIcon(R.drawable.sipka).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setCategory(Notification.CATEGORY_NAVIGATION).setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (s == null) return b.setContentTitle("Trasa je celá!").build();
+        spocti(s);
+        int h = trasa.optInt("hotovo"), c = trasa.optInt("celkem");
+        JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);
+        b.setContentTitle(nadpis).setContentText(s.optString("nazev") + (pak == null ? "" : "  ·  pak " + pak.optString("nazev"))).setSubText(h + " / " + c).setProgress(c, h, false);
+        if (smer >= 0) b.setLargeIcon(Icon.createWithBitmap(sipka(smer * 45)));
+        b.addAction(new Notification.Action.Builder(null, "Hotovo", akce(HOTOVO)).build()).addAction(new Notification.Action.Builder(null, "Ukončit", akce(VYPNOUT)).build());
+        if (Build.VERSION.SDK_INT >= 36) {   // novější Androidy ukážou vzdálenost přímo nahoře v liště
+            Bundle x = new Bundle(); x.putBoolean("android.requestPromotedOngoing", true); b.addExtras(x);
+            try { Notification.Builder.class.getMethod("setShortCriticalText", String.class).invoke(b, nadpis); } catch (ReflectiveOperationException e) { /* neumí */ }
+        }
+        return b.build();
+    }
+
+    private static Bitmap sipka(float uhel) {
+        Bitmap b = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(b); Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xff14532d); g.drawCircle(72, 72, 72, p);
+        g.rotate(uhel, 72, 72);
+        Path c = new Path(); c.moveTo(72, 22); c.lineTo(108, 112); c.lineTo(72, 92); c.lineTo(36, 112); c.close();
+        p.setColor(0xff4ade80); g.drawPath(c, p);
+        return b;
+    }
+}
