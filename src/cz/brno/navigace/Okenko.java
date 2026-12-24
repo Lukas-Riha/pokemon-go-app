@@ -69,7 +69,7 @@ class Okenko {
                         break;
                     case MotionEvent.ACTION_UP:
                         if (tah) Pruvodce.pamet(c).edit().putInt("okenkoX", p.x).putInt("okenkoY", p.y).apply();
-                        else c.startActivity(new Intent(c, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                        else if (e.getEventTime() - e.getDownTime() < 400) c.startActivity(new Intent(c, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                         break;
                     default: break;
                 }

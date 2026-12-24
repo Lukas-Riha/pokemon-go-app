@@ -45,4 +45,4 @@ jobs:
         if: ${{ !contains(github.event.head_commit.message, 'jen zkouška') }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "navigace-$GITHUB_RUN_NUMBER" out/navigace.apk --target "$GITHUB_SHA" --prerelease --title "Navigace 1.$GITHUB_RUN_NUMBER" --notes "Mobilní aplikace k navigaci po trase."
+        run: gh release create "navigace-$GITHUB_RUN_NUMBER" out/navigace.apk --target "$GITHUB_SHA" --latest --title "Navigace 1.$GITHUB_RUN_NUMBER" --notes "Mobilní aplikace k navigaci po trase."

@@ -24,6 +24,12 @@ C=$(ozn); echo "$C"; [ "$(echo "$A" | head -1)" != "$(echo "$C" | head -1)" ]; z
 ram(){ adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceOkenko}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1 | tr -c '0-9\n' ' '; }
 set -- $(ram); M=$((${4:-0}-${2:-0})); echo "okénko daleko: $*"; [ "$M" -gt 50 ]; zkus "přes plochu je malé okénko" $?
 adb exec-out screencap -p > snimky/5-okenko-male.png
+# podržet a přetáhnout doprava dolů; podržení bez pohybu nesmí nic otevřít
+X=$1; Y=$2; SX=$((($1+$3)/2)); SY=$((($2+$4)/2))
+adb shell input swipe $SX $SY $SX $SY 900; sleep 2; [ -n "$(ram)" ]; zkus "podržení okénka neotevře mapu" $?
+adb shell input swipe $SX $SY $((SX+400)) $((SY+700)) 1200; sleep 1; set -- $(ram); echo "okénko po přetažení: $*"
+[ "${1:-0}" -gt $((X+300)) ] && [ "${2:-0}" -gt $((Y+550)) ]; zkus "okénko jde přesunout prstem" $?
+adb exec-out screencap -p > snimky/8-okenko-presunute.png
 dojdi 49.20918 16.60899; set -- $(ram); V=$((${4:-0}-${2:-0})); echo "okénko v dosahu: $*"; [ "$V" -gt $((M*3/2)) ]; zkus "v dosahu se okénko zvětší" $?
 adb exec-out screencap -p > snimky/6-okenko-velke.png
 adb shell input tap $((($1+$3)/2)) $(($4-70)); sleep 3; ozn | grep -q "subText=.*1 / "; zkus "Hotovo v okénku odškrtne zastávku" $?
