@@ -30,7 +30,7 @@ import java.util.List;
 public class Mapa extends Activity {
     static final String WEB = "lukas-riha.github.io";
     static final String CESTA = "/pokemon-go-app/";
-    static final String ADRESA = "https://" + WEB + CESTA + "navigace-3d/#dnes";
+    static final String ADRESA = "https://" + WEB + CESTA + "navigace/#dnes";
     static volatile boolean vidno;
     private WebView web;
     private volatile boolean nase;          // most do aplikace smí používat jen naše stránka
