@@ -16,12 +16,12 @@ adb emu geo fix 16.60899 49.2111 >/dev/null; adb logcat -c; adb logcat -b crash 
 adb shell am start -W -n $B/.Mapa
 for i in $(seq 25); do adb emu geo fix 16.60899 49.2111 >/dev/null; sleep 2; adb shell run-as $B true 2>/dev/null; done
 adb exec-out screencap -p > snimky/n0.png; P=$(adb shell pidof $B)
-for k in 1 2 3 4; do
+for k in 1 2 3 4 5 6 7 8 9 10; do
   adb shell input keyevent HOME; cekej je 12; zkus "schování č. $k: okénko je vidět" $?
   adb exec-out screencap -p > snimky/n$k-schovano.png
   klepni; cekej nahore 10; zkus "klepnutí na okénko č. $k otevře mapu" $?
   cekej neni 8; zkus "a okénko zmizí" $?
-  sleep $((6-k))
+  sleep $((k%4+1))
 done
 adb shell input keyevent HOME; cekej je 12; zkus "okénko před otevřením z posledních aplikací" $?
 adb shell input keyevent APP_SWITCH; sleep 3; adb exec-out screencap -p > snimky/n5-posledni.png; adb shell input tap 540 1100; cekej nahore 10; zkus "mapa jde otevřít z posledních aplikací" $?
