@@ -174,7 +174,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js" integrity="sha256-+Qs8D9zbGHhw1CGR1C/Ty+hiG/oYv998Rs2DntIXIrY=" crossorigin=""></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
-<script src="navigace-data.js?v=42117773"></script>
+<script src="navigace-data.js?v=5a71729e"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -216,7 +216,7 @@ function uloz(){try{localStorage.setItem(KLIC,JSON.stringify(S));}catch(e){hlask
 var ZNACKY={hundo:['Hundo','#facc15'],nundo:['Nundo','#86efac'],xxl:['XXL','#3b82f6'],xxs:['XXS','#a855f7'],pvp:['PvP','#ef4444']};
 var DRUHY=window.NAV_JMENA||[];
 function nazev(b){
-  if(b.t==='m')return 'Mega energie č. '+b.n;
+  if(b.t==='m')return 'Mega energie'+(b.n?' č. '+b.n:'');
   if(b.t==='i')return 'Led: '+(JMENA[b.sp]||'úkol');
   if(b.t==='t')return 'Cíl: zastávka Antonínská';
   var z=(b.zn||[]).map(function(k){return ZNACKY[k][0];}).join(' ');
@@ -227,7 +227,7 @@ var SPRITE='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pok
 // velký obrázek z HOME, a když pro formu chybí, malý z pokédexu
 function obrazek(id){return '<img alt="" src="'+SPRITE+id+'.png" onerror="this.onerror=null;this.src=this.src.replace(\'other/home/\',\'\')">';}
 function ikonaHTML(b,cls){
-  var v=b.t==='m'?MEGA+'<i>'+b.n+'</i>':b.sp?obrazek(b.sp):b.t==='t'?'🚋':'★';
+  var v=b.t==='m'?MEGA+(b.n?'<i>'+b.n+'</i>':''):b.sp?obrazek(b.sp):b.t==='t'?'🚋':'★';
   // obrysy: každá zaškrtnutá značka je jeden barevný kroužek kolem
   var zn=b.zn||[],styl=zn.length?' style="box-shadow:'+zn.map(function(k,i){return '0 0 0 '+(4*(i+1))+'px '+ZNACKY[k][1];}).join(',')+',0 0 14px '+(4*zn.length+2)+'px '+ZNACKY[zn[zn.length-1]][1]+'"':'';
   return '<div class="bod bod-'+b.t+(b.t==='c'&&b.sp?' sp':'')+(zn.length?' znaceny':'')+(cls?' '+cls:'')+'"'+styl+'>'+v+'</div>';
