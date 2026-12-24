@@ -174,7 +174,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js" integrity="sha256-+Qs8D9zbGHhw1CGR1C/Ty+hiG/oYv998Rs2DntIXIrY=" crossorigin=""></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
-<script src="navigace-data.js?v=5a71729e"></script>
+<script src="navigace-data.js?v=ba04e9b5"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -188,6 +188,16 @@ var NOVA=zOdkazu==='nova';                          // prázdná mapa, body si p
 if(NOVA){aktivniId='';zOdkazu='';}
 if(zOdkazu===KOD||zOdkazu==='mg23'){aktivniId='';zOdkazu='';localStorage.setItem('navigace_aktivni','');}
 function je(id){return SEZNAM.navigace.some(function(n){return n.id===id;});}
+// trasy z minulých dnů zůstávají v seznamu jako obyčejné uložené (jdou přejmenovat i smazat)
+(window.NAV_STARSI||[]).forEach(function(d){
+  if(je(d.id)||SEZNAM.smazane[d.id])return;
+  // kdo si tu trasu ten den upravil, dostane svou podobu
+  var u=SEZNAM.navigace.filter(function(n){return n.id==='dnes'&&String(n.zaklad).indexOf(d.den+'|')===0;})[0]||{};
+  SEZNAM.navigace.push({id:d.id,jmeno:d.jmeno,zm:d.cas,body:u.body||d.body,mimo:u.mimo||d.mimo,vlastni:u.vlastni||[],
+    poradi:u.poradi||d.body.map(function(b){return b.id;})});
+  var st=nacti('navigace_'+d.den,null);             // i s tím, co už je odškrtnuté
+  if(st&&!localStorage.getItem('navigace_'+d.id)){st.verze=d.cas;try{localStorage.setItem('navigace_'+d.id,JSON.stringify(st));}catch(e){}}
+});
 if(zOdkazu&&je(zOdkazu)){aktivniId=zOdkazu;localStorage.setItem('navigace_aktivni',zOdkazu);zOdkazu='';}
 function adresa(id){history.replaceState(null,'',location.pathname+'#'+(id||KOD));}
 var ULOZENA=SEZNAM.navigace.filter(function(n){return n.id===aktivniId;})[0]||null;
