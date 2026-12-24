@@ -38,8 +38,10 @@ done
 for k in 1 2; do
   ikona; sleep 12
   if [ $k = 1 ]; then adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; nahoru; sleep 5; else adb shell input keyevent HOME; sleep 4; fi
-  adb shell kill -9 $(adb shell pidof $B)
-  for q in $(seq 25); do [ -n "$(ram)" ] && break; sleep 1; done; [ -n "$(ram)" ]; zkus "po ukončení telefonem č. $k se okénko samo vrátí (za $q s)" $?
+  # okénko ukončené aplikace ještě chvilku dožívá, proto se čeká na nový proces a okénko musí vydržet
+  P=$(adb shell pidof $B); adb shell kill -9 $P
+  for q in $(seq 25); do sleep 1; N=$(adb shell pidof $B); [ -n "$N" ] && [ "$N" != "$P" ] && [ -n "$(ram)" ] && break; done
+  sleep 2; N=$(adb shell pidof $B); [ -n "$N" ] && [ "$N" != "$P" ] && [ -n "$(ram)" ]; zkus "po ukončení telefonem č. $k se okénko samo vrátí (za $q s)" $?
   adb exec-out screencap -p > snimky/navrat$k.png; sleep 8; A=$(ozn)
   for i in 1 2 3 4 5 6 7 8; do adb emu geo fix 16.60899 "$(awk "BEGIN{printf \"%.6f\",49.2111+0.00006*$i}")" 230 8 3 >/dev/null; sleep 2; done; C=$(ozn); echo "vzdálenost: $A -> $C"
   [ -n "$C" ] && [ "$A" != "$C" ]; zkus "a dál měří vzdálenost" $?
