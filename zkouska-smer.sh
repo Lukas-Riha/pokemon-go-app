@@ -23,7 +23,6 @@ jdi 49.2111 0.000036 12; A=$(ozn); echo "na sever, po trase: $A"; echo "$A" | gr
 adb exec-out screencap -p > snimky/smer-sever.png
 jdi 49.21153 -0.000036 18; A=$(ozn); echo "na jih, proti trase: $A"; echo "$A" | grep -qE "↘|↓|↙"; zkus "proti trase: šipka ukazuje dozadu" $?
 adb exec-out screencap -p > snimky/smer-jih.png
-adb logcat -d -s SMER | cut -c1-200
 # opravdové rozdělení obrazovky (jen na ukázku, ne každý systém ho umí spustit příkazem)
 adb shell am start -n $B/.Mapa >/dev/null; sleep 5
 T=$(adb shell dumpsys activity activities | tr -d '\r' | grep -E "ActivityRecord.*$B/.Mapa" | head -1 | grep -oE " t[0-9]+" | tr -dc 0-9)
