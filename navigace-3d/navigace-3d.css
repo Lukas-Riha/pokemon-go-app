@@ -20,7 +20,7 @@
   #tahlo{display:block;width:100%;height:24px;padding:0;border:0;background:none;touch-action:none;border-radius:0}
   #tahlo::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#4b5665;margin:0 auto}
   #nahore{display:flex;gap:12px;align-items:center;height:74px;touch-action:none}
-  #cilIkona{width:56px;height:56px;flex:none;display:grid;place-items:center}
+  #cilIkona{width:64px;height:64px;flex:none;display:grid;place-items:center}
   #cilText{flex:1;min-width:0}
   #cilNazev{font-size:14px;color:var(--tlum);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #cilKde{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
@@ -70,6 +70,9 @@
   .bod{width:52px;height:52px;font-size:24px}
   .bod img{width:40px;height:40px;object-fit:contain}
   .bod-m{border-color:#c81e3a}.bod-i{border-color:#0284c7}.bod-t{background:#f97316;border-color:#fff}.bod-c{background:#facc15;border-color:#111;color:#111}.bod-c.sp{background:#fff}
+  .bod.foto{background:none;border:0;width:64px;height:64px;box-shadow:none}
+  .bod.foto img{width:100%;height:100%;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+  .maly .bod.foto{width:44px;height:44px}.maly .bod.foto img{width:44px;height:44px}
   .bod i{position:absolute;right:-7px;bottom:-5px;background:#111;color:#fff;font:700 12px/1 system-ui;padding:4px 5px;border-radius:9px}
   .maly .bod{width:36px;height:36px;font-size:17px;border-width:2px;flex:none}.maly .bod img{width:28px;height:28px}.maly .bod i{display:none}
   .ja{width:44px;height:44px;display:grid;place-items:center}
