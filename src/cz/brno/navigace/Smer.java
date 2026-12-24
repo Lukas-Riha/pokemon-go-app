@@ -8,9 +8,8 @@ class Smer {
     static volatile float oprava = 5;        // 5° = o tolik se v Brně liší magnetický sever; mapa sem posílá, co už naměřila
     private float kompas = Float.NaN, chuze = Float.NaN;
     private Location od;
-    private double x, y;
+    private double x, y, minula = Double.NaN;
     private int n;
-    private boolean srovnano;
 
     float ted() { return Float.isNaN(kompas) ? chuze : (kompas + oprava + 720) % 360; }
 
@@ -32,12 +31,15 @@ class Smer {
         if (d / s <= 4) {                    // rychlejší je skok GPS nebo jízda
             chuze = (od.bearingTo(l) + 360) % 360;
             if (n > 0 && Math.hypot(x, y) / n >= .8) {   // když se telefon cestou točil, nic se z toho nepozná
-                double o = ((chuze - Math.toDegrees(Math.atan2(y, x)) - oprava + 540) % 360 + 360) % 360 - 180;
-                oprava = (float) ((oprava + o * (srovnano ? .5 : 1)) % 360); srovnano = true;
+                double nova = chuze - Math.toDegrees(Math.atan2(y, x)), shoda = Double.isNaN(minula) ? 0 : rozdil(minula, nova);
+                // dva úseky po sobě tvrdí totéž: platí jejich průměr; jeden odlišný (třeba skok GPS) posune směr jen napůl
+                oprava = (float) ((Double.isNaN(minula) ? nova : Math.abs(shoda) < 40 ? nova + shoda / 2 : oprava + rozdil(nova, oprava) / 2) % 360);
+                minula = nova;
             }
         }
         zacni(l);
     }
 
+    private static double rozdil(double a, double b) { return ((a - b + 540) % 360 + 360) % 360 - 180; }
     private void zacni(Location l) { od = l; x = y = 0; n = 0; }
 }

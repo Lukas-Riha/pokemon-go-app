@@ -21,7 +21,7 @@ adb shell input keyevent HOME; sleep 3
 # trasa k první zastávce odsud vede nejdřív na sever
 jdi 49.2111 0.000036 12; A=$(ozn); echo "na sever, po trase: $A"; echo "$A" | grep -qE "↖|↑|↗"; zkus "po trase: šipka ukazuje dopředu" $?
 adb exec-out screencap -p > snimky/smer-sever.png
-jdi 49.21153 -0.000036 14; A=$(ozn); echo "na jih, proti trase: $A"; echo "$A" | grep -qE "↘|↓|↙"; zkus "proti trase: šipka ukazuje dozadu" $?
+jdi 49.21153 -0.000036 18; A=$(ozn); echo "na jih, proti trase: $A"; echo "$A" | grep -qE "↘|↓|↙"; zkus "proti trase: šipka ukazuje dozadu" $?
 adb exec-out screencap -p > snimky/smer-jih.png
 # opravdové rozdělení obrazovky (jen na ukázku, ne každý systém ho umí spustit příkazem)
 adb shell am start -n $B/.Mapa >/dev/null; sleep 5
