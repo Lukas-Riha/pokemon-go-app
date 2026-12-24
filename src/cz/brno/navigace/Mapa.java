@@ -169,7 +169,8 @@ public class Mapa extends Activity {
                 if (!getPackageName().equals(i.getProcessName())) continue;
                 int d = i.getReason();
                 String proc = d == ApplicationExitInfo.REASON_LOW_MEMORY ? "telefonu došla paměť" : d == ApplicationExitInfo.REASON_CRASH || d == ApplicationExitInfo.REASON_CRASH_NATIVE ? "chyba v aplikaci"
-                    : d == ApplicationExitInfo.REASON_ANR ? "aplikace přestala odpovídat" : d == ApplicationExitInfo.REASON_SIGNALED || d == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ? "ukončil ji telefon" : null;
+                    : d == ApplicationExitInfo.REASON_ANR ? "aplikace přestala odpovídat" : d == ApplicationExitInfo.REASON_SIGNALED || d == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ? "ukončil ji telefon"
+                    : d == ApplicationExitInfo.REASON_DEPENDENCY_DIED ? "telefon restartoval službu, na které závisí" : null;
                 if (proc != null) return new SimpleDateFormat("d. M. H:mm", Locale.ROOT).format(new Date(i.getTimestamp())) + ", " + proc;
             }
             return "";

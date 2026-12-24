@@ -25,6 +25,7 @@ import android.location.LocationManager;
 import android.location.LocationRequest;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -75,15 +76,29 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         nacti();
         if (HOTOVO.equals(co)) hotovo();
         if (VYPNOUT.equals(co) || dalsi() == null) { konec(); return START_NOT_STICKY; }
-        if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
-        else try {
+        if (i == null) obnovPoUkonceni();
+        else if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
+        else if (!doPopredi()) { konec(); return START_NOT_STICKY; }
+        if (!Mapa.vidno) { poslouchej(); naOkenko(); }
+        return ja == null ? START_NOT_STICKY : START_STICKY;
+    }
+
+    private boolean doPopredi() {
+        try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(CISLO, oznameni(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(CISLO, oznameni());
-            vPopredi = true;
-        } catch (SecurityException | IllegalStateException e) { konec(); return START_NOT_STICKY; }
-        if (Mapa.vidno) return START_NOT_STICKY;
-        poslouchej();
-        naOkenko();
-        return START_NOT_STICKY;
+            return vPopredi = true;
+        } catch (SecurityException | IllegalStateException e) { return false; }
+    }
+
+    private int pokusu;
+    /**
+     * Telefon aplikaci ukončil (paměť, restart služeb Googlu) a tuhle službu zase spustil. Nejdřív se ukáže okénko, z něj jde mapa hned otevřít;
+     * sledování polohy Android dovolí, až když je okénko opravdu vidět, proto se zkouší s odstupem.
+     */
+    private void obnovPoUkonceni() {
+        if (vPopredi || ja == null) return;
+        if (doPopredi()) { prestan(); if (!Mapa.vidno) { poslouchej(); naOkenko(); } return; }
+        if (++pokusu < 6) new Handler(getMainLooper()).postDelayed(this::obnovPoUkonceni, 1500);
     }
 
     /** Mapa se schovala nebo zase otevřela. */
