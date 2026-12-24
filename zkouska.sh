@@ -10,6 +10,7 @@ dojdi(){ for k in 1 2 3 4 5 6 7 8; do gps "$1" "$2" 3; adb shell dumpsys locatio
 ozn(){ adb shell dumpsys notification --noredact | tr -d '\r' | grep -A60 "pkg=$B" | grep -E "android.(title|text|subText)=" | head -3; }
 adb install -r out/navigace.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
+adb shell appops set $B SYSTEM_ALERT_WINDOW allow
 gps 49.20918 16.60899; adb logcat -c
 adb shell am start -W -n $B/.Mapa
 for i in 1 2 3 4 5 6 7 8; do gps 49.20918 16.60899 6; done
@@ -19,17 +20,27 @@ dojdi 49.2111 16.60899
 A=$(ozn); echo "$A"; echo "$A" | grep -Eq "title=.*[0-9] (m|km)"; zkus "schovaná aplikace ukazuje vzdálenost" $?
 dojdi 49.2098 16.60899
 C=$(ozn); echo "$C"; [ "$(echo "$A" | head -1)" != "$(echo "$C" | head -1)" ]; zkus "vzdálenost se na pozadí mění" $?
+# plovoucí okénko: malé daleko, velké s Hotovo v dosahu
+ram(){ adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceOkenko}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1 | tr -c '0-9\n' ' '; }
+set -- $(ram); M=$((${4:-0}-${2:-0})); echo "okénko daleko: $*"; [ "$M" -gt 50 ]; zkus "přes plochu je malé okénko" $?
+adb exec-out screencap -p > snimky/5-okenko-male.png
+dojdi 49.20918 16.60899; set -- $(ram); V=$((${4:-0}-${2:-0})); echo "okénko v dosahu: $*"; [ "$V" -gt $((M*3/2)) ]; zkus "v dosahu se okénko zvětší" $?
+adb exec-out screencap -p > snimky/6-okenko-velke.png
+adb shell input tap $((($1+$3)/2)) $(($4-70)); sleep 3; ozn | grep -q "subText=.*1 / "; zkus "Hotovo v okénku odškrtne zastávku" $?
+adb exec-out screencap -p > snimky/7-okenko-dalsi.png
+dojdi 49.2098 16.60899 >/dev/null; set -- $(ram); [ $((${4:-0}-${2:-0})) -lt "$V" ]; zkus "cestou k další se zase zmenší" $?
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > snimky/2-oznameni.png
 klepni(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; local b; b=$(adb shell cat /sdcard/u.xml | grep -oiE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9' ' '); set -- $b; [ $# = 4 ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
 klepni "Hotovo"; H=$?
 if [ $H != 0 ]; then klepni "Navigace"; sleep 1; klepni "Hotovo"; H=$?; fi
 zkus "v oznámení je tlačítko Hotovo" $H; sleep 4
-D=$(ozn); echo "$D"; echo "$D" | grep -q "subText=.*1 / "; zkus "Hotovo odškrtne zastávku a ukáže další" $?
+D=$(ozn); echo "$D"; echo "$D" | grep -q "subText=.*2 / "; zkus "Hotovo odškrtne zastávku a ukáže další" $?
 adb exec-out screencap -p > snimky/3-dalsi.png
 adb shell cmd statusbar collapse; adb shell am start -W -n $B/.Mapa; sleep 12
 adb exec-out screencap -p > snimky/4-navrat.png
 [ -z "$(ozn)" ]; zkus "po návratu na mapu oznámení zmizí" $?
+[ -z "$(ram)" ]; zkus "po návratu na mapu zmizí i okénko" $?
 adb logcat -d -b crash > snimky/pady.log; [ ! -s snimky/pady.log ] || ! grep -q "$B" snimky/pady.log; zkus "aplikace nespadla" $?
 adb logcat -d | grep -iE "chromium.*(ERROR|Uncaught|CONSOLE)|AndroidRuntime" | tail -40 > snimky/konzole.log
 exit $CHYB

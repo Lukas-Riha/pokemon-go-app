@@ -10,10 +10,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.Icon;
+import android.hardware.GeomagneticField;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -25,9 +27,11 @@ import android.location.LocationRequest;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import java.io.File;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -43,6 +47,9 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private String ohlaseno = "", naposled = "";
     private long casOznameni;
     private boolean posloucham;
+    private Okenko okenko;
+    private Bitmap obrazek;
+    private String ciObrazek = "";
 
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
     static boolean maTrasu(Context c) {
@@ -62,6 +69,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         bezi = true;
         if (KONEC.equals(co) || VYPNOUT.equals(co) || dalsi() == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY; }
         poslouchej();
+        naOkenko();
         return START_NOT_STICKY;
     }
 
@@ -77,12 +85,14 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         } catch (SecurityException e) { stopSelf(); return; }
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (s != null) sm.registerListener(this, s, 500000);
+        if (s != null) sm.registerListener(this, s, Okenko.chce(this) ? 100000 : 500000);
+        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)));
         obnov(true);
     }
 
     @Override public void onDestroy() {
         bezi = false;
+        if (okenko != null) okenko.schovej();
         getSystemService(LocationManager.class).removeUpdates(this);
         getSystemService(SensorManager.class).unregisterListener(this);
         super.onDestroy();
@@ -106,6 +116,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             if (trasa.optBoolean("vibrace", true)) getSystemService(Vibrator.class).vibrate(VibrationEffect.createWaveform(new long[]{0, 140, 90, 140}, -1));
         }
         obnov(true);
+        naOkenko();
     }
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
     @Override public void onProviderEnabled(String p) { }
@@ -116,7 +127,9 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         SensorManager.getRotationMatrixFromVector(r, e.values);
         SensorManager.getOrientation(r, o);
         natoceni = (float) Math.toDegrees(o[0]);
+        if (tady != null) natoceni += new GeomagneticField((float) tady.getLatitude(), (float) tady.getLongitude(), (float) tady.getAltitude(), System.currentTimeMillis()).getDeclination();
         obnov(false);
+        naOkenko();
     }
     @Override public void onAccuracyChanged(Sensor s, int p) { }
 
@@ -170,16 +183,31 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         return m >= 1000 ? String.format(new java.util.Locale("cs"), "%.1f km", m / 1000) : (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10) + " m";
     }
 
-    private String nadpis; private int smer = -1;
+    private String nadpis, metry; private int smer = -1; private float uhel; private boolean vDosahu;
+
+    /** Obrázek zastávky, který aplikaci předala mapa. */
+    static File soubor(Context c, String klic) { return new File(c.getFilesDir(), "obr" + Integer.toHexString(klic.hashCode()) + ".png"); }
+
+    private void naOkenko() {
+        JSONObject s = dalsi();
+        if (okenko == null || s == null || Mapa.vidno || !getSystemService(PowerManager.class).isInteractive()) return;
+        spocti(s);
+        String k = s.optString("obr");
+        if (!k.equals(ciObrazek) || obrazek == null) { ciObrazek = k; File f = soubor(this, k); obrazek = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; }
+        okenko.nastav(obrazek, s.optString("nazev"), metry, uhel, vDosahu);
+    }
 
     private void spocti(JSONObject s) {
-        smer = -1;
-        if (tady == null) { nadpis = "Hledám polohu…"; return; }
+        smer = -1; uhel = Float.NaN; vDosahu = false;
+        if (tady == null) { nadpis = metry = "Hledám polohu…"; return; }
         double[] c = cesta(tady.getLatitude(), tady.getLongitude(), s);
-        boolean vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
-        float kam = tady.hasSpeed() && tady.getSpeed() > 0.8f && tady.hasBearing() ? tady.getBearing() : natoceni;   // za chůze i s telefonem v kapse
-        if (!Float.isNaN(kam)) smer = (int) (Math.round((((c[1] - kam) % 360 + 360) % 360) / 45) % 8);
-        nadpis = (vDosahu ? "V dosahu" : delka(c[0])) + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));
+        vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
+        // telefon v ruce: podle toho, kam míří; v kapse nebo v autě: podle toho, kam se pohybuješ
+        boolean vRuce = getSystemService(PowerManager.class).isInteractive() && tady.getSpeed() < 3;
+        float kam = tady.hasBearing() && tady.getSpeed() > 0.8f && (!vRuce || Float.isNaN(natoceni)) ? tady.getBearing() : natoceni;
+        if (!Float.isNaN(kam)) { uhel = (float) (((c[1] - kam) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
+        metry = vDosahu ? "V dosahu" : delka(c[0]);
+        nadpis = metry + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));
     }
 
     private void obnov(boolean hned) {

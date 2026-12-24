@@ -2,6 +2,7 @@ package cz.brno.navigace;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -11,6 +12,8 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -18,6 +21,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,10 +69,22 @@ public class Mapa extends Activity {
         List<String> chci = new ArrayList<>();
         if (!smiPolohu()) { chci.add(Manifest.permission.ACCESS_FINE_LOCATION); chci.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) chci.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (chci.isEmpty()) web.loadUrl(ADRESA); else requestPermissions(chci.toArray(new String[0]), 1);
+        if (chci.isEmpty()) spust(); else requestPermissions(chci.toArray(new String[0]), 1);
     }
 
-    @Override public void onRequestPermissionsResult(int kod, String[] co, int[] jak) { if (web.getUrl() == null) web.loadUrl(ADRESA); }
+    @Override public void onRequestPermissionsResult(int kod, String[] co, int[] jak) { if (web.getUrl() == null) spust(); }
+
+    private void spust() {
+        web.loadUrl(ADRESA);
+        SharedPreferences p = Pruvodce.pamet(this);
+        if (Settings.canDrawOverlays(this) || p.getBoolean("ptal", false)) return;
+        p.edit().putBoolean("ptal", true).apply();
+        new AlertDialog.Builder(this).setTitle("Okénko přes ostatní aplikace?")
+            .setMessage("Když mapu schováš, zůstane na displeji malé okénko s další zastávkou, směrem a vzdáleností. V dalším kroku u Navigace zapni povolení.")
+            .setPositiveButton("Povolit", (d, i) -> povolOkenko()).setNegativeButton("Teď ne", (d, i) -> p.edit().putBoolean("okenko", false).apply()).show();
+    }
+
+    private void povolOkenko() { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
 
     private static boolean jeNase(Uri u) {
         return "https".equals(u.getScheme()) && WEB.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith(CESTA);
@@ -100,6 +117,17 @@ public class Mapa extends Activity {
         @JavascriptInterface public void trasa(String json) { if (nase) pamet().edit().putString("trasa", json).apply(); }
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
+        @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }
+        @JavascriptInterface public void okenko(boolean ano) {
+            if (!nase) return;
+            pamet().edit().putBoolean("okenko", ano).apply();
+            if (ano && !Settings.canDrawOverlays(Mapa.this)) runOnUiThread(Mapa.this::povolOkenko);
+        }
+        @JavascriptInterface public void obrazek(String klic, String data) {
+            if (!nase || data.length() > 500000 || !data.startsWith("data:image/png;base64,")) return;
+            try (FileOutputStream o = new FileOutputStream(Pruvodce.soubor(Mapa.this, klic))) { o.write(Base64.decode(data.substring(22), Base64.DEFAULT)); }
+            catch (IOException | IllegalArgumentException e) { Pruvodce.soubor(Mapa.this, klic).delete(); }
+        }
         private String vyber(String klic) {
             if (!nase) return "[]";
             String s = pamet().getString(klic, "[]");
