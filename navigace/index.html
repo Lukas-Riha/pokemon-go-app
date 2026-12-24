@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=e4e784db">
+<link rel="stylesheet" href="navigace-3d.css?v=4dbbb1c1">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -26,7 +26,7 @@
     <button id="tahlo" aria-label="Zobrazit víc"></button>
     <div id="nahore">
       <div id="cilIkona"></div>
-      <div id="cilText"><div id="cilNazev">Načítám…</div><div id="cilKde"></div></div>
+      <div id="cilText"><div id="cilNazev">Načítám…</div><div id="cilKde"></div><div id="potom"></div></div>
       <div id="sipka"></div>
     </div>
     <div id="postup"><i></i></div>
@@ -52,7 +52,7 @@
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Otáčení ikon</h3><div id="nToceni" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><div id="nVypnuti" class="napoveda"></div></div>
   <div id="nAplikace"><h3>Aplikace pro telefon</h3><p>Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.</p>
     <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
   <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
@@ -1027,7 +1027,7 @@ function posliAplikaci(){
   if(!window.NavigaceApp)return;
   vyzadejObrazky();
   try{NavigaceApp.trasa(JSON.stringify({auto:!!S.auto,hotovo:S.hotove.length,celkem:S.hotove.length+S.poradi.length,vibrace:nast('vibrace')!==false,
-    stanice:S.poradi.slice(0,60).map(function(id,i){var b=BODY[id],c=i?(S.auto?[]:TRASA.useky[i-1].body):aktivniBody;return {id:id,obr:klicIkony(b),nazev:nazev(b),la:b.ll[0],lo:b.ll[1],dosah:DOSAH[b.t]||20,cara:c};})}));}catch(e){}
+    stanice:S.poradi.slice(0,60).map(function(id,i){var b=BODY[id],c=i?(S.auto?[]:TRASA.useky[i-1].body):aktivniBody;return {id:id,obr:klicIkony(b),nazev:nazev(b),kratce:kratce(b),m:i&&!S.auto?Math.round(TRASA.useky[i-1].m):-1,la:b.ll[0],lo:b.ll[1],dosah:DOSAH[b.t]||20,cara:c};})}));}catch(e){}
 }
 function vezmiZAplikace(){                             // co jsi odškrtl v oznámení
   if(!window.NavigaceApp)return;
@@ -1051,6 +1051,8 @@ function nastaveni(){
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
   $('nAplikace').style.display=android&&!window.NavigaceApp?'':'none';$('nPlocha').style.display=vApce||android?'none':'';
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';
+  // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
+  var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
   if(umi)vyberZ($('nOkenko'),[['ano','Ukazovat'],['ne','Ne']],NavigaceApp.okenkoStav()?'ano':'ne',function(v){NavigaceApp.okenko(v==='ano');setTimeout(nastaveni,300);});
   $('oPostava').classList.add('otevrene');
 }
@@ -1095,7 +1097,15 @@ function kresli(){
   })});
   dalsiZastavky();potichu=true;stavCile();potichu=false;posliAplikaci();
 }
+// krátké jméno do okénka a do řádku s další zastávkou
+function kratce(b){return nazev(b).replace(/^Led: /,'').replace(/^Mega energie/,'Mega');}
+function potomBude(){                                   // co přijde po zastávce, ke které se právě jde
+  var b=BODY[S.poradi[1]],x=$('potom');if(!b){x.textContent='';return;}
+  var u=TRASA.useky[0],d=S.auto||!u?null:u.m;
+  x.innerHTML='pak '+ikonaHTML(b,'')+'<span></span>';x.lastChild.textContent=kratce(b)+(d===null?'':d<5?' · na stejném místě':' · '+metry(d));
+}
 function dalsiZastavky(){
+  potomBude();
   var ul=$('dalsi');ul.textContent='';
   S.poradi.slice(1,5).forEach(function(id,i){
     var li=document.createElement('li'),x=document.createElement('button');x.className='maly';x.innerHTML=ikonaHTML(BODY[id],'')+'<span></span><small></small>';

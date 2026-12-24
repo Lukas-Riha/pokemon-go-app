@@ -19,13 +19,17 @@
   #karta{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--plocha);border-radius:24px 24px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);padding:0 14px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;max-width:560px;margin:0 auto}
   #tahlo{display:block;width:100%;height:44px;margin:-10px 0;padding:0;border:0;background:none;touch-action:none;border-radius:0}
   #tahlo::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#8da6c2;margin:0 auto}
-  #nahore{display:flex;gap:12px;align-items:center;height:74px;touch-action:none}
+  #nahore{display:flex;gap:12px;align-items:center;height:84px;touch-action:none}
   #cilIkona{width:64px;height:64px;flex:none;display:grid;place-items:center}
   #cilText{flex:1;min-width:0}
   #cilNazev{font-size:14px;color:var(--tlum);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #cilKde{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
   #cilKde b{font-size:clamp(28px,8vw,34px);letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums}
   #cilKde span{font-size:14px;color:var(--tlum);overflow:hidden;text-overflow:ellipsis}
+  #potom{display:flex;align-items:center;gap:5px;font-size:13px;line-height:20px;color:var(--tlum);white-space:nowrap}
+  #potom:empty{display:none}
+  #potom span{overflow:hidden;text-overflow:ellipsis}
+  #potom .bod,#potom .bod.foto{width:20px;height:20px;border-width:1px;font-size:11px;flex:none}#potom .bod img,#potom .bod.foto img{width:18px;height:18px}#potom .bod i{display:none}
   #sipka{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--plocha2);font-size:30px;line-height:1}
   #sipka:empty{visibility:hidden}
   #sipka svg{width:30px;height:30px;fill:var(--zelena);stroke:none}
@@ -62,7 +66,7 @@
   #dalsi li{border-top:1px solid var(--cara)}
   #dalsi button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:7px 2px;text-align:left;font-size:15px;border-radius:0}
   #dalsi small{margin-left:auto;color:var(--tlum);font-size:13px}
-  body.autem #cilIkona,body.autem #cilNazev{display:none}
+  body.autem #cilIkona,body.autem #cilNazev,body.autem #potom{display:none}
   body.autem #sipka{order:-1;width:74px;height:74px;font-size:52px}
   body.autem #cilKde{display:block}
   body.autem #cilKde b{display:block;font-size:50px;line-height:1}
@@ -200,10 +204,11 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
   #karta.vic{max-height:100%;overflow:auto}
   #tahlo{height:26px;margin:-6px 0 -5px}
   #tahlo::before{width:36px;height:4px}
-  #nahore{height:46px;gap:11px}
-  #karta .bod,#karta .bod.foto{width:42px;height:42px}#karta .bod img{width:32px;height:32px}#karta .bod.foto img{width:42px;height:42px}
+  #nahore{height:56px;gap:11px}
+  #cilIkona .bod,#cilIkona .bod.foto{width:42px;height:42px}#cilIkona .bod img{width:32px;height:32px}#cilIkona .bod.foto img{width:42px;height:42px}
   #cilIkona{width:44px;height:44px}
-  #cilNazev{font-size:12px}
+  #cilNazev{font-size:12px;line-height:14px}
+  #potom{font-size:11.5px;line-height:16px}
   #cilKde b{font-size:23px}#cilKde span{font-size:12px}
   #sipka,body.autem #sipka{width:44px;height:44px;font-size:28px}#sipka svg{width:24px;height:24px}
   body.autem #cilKde b{font-size:28px}
