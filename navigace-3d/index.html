@@ -114,6 +114,7 @@
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="https://unpkg.com/three@0.159.0/build/three.min.js" integrity="sha256-exxddbKNneFQQuKzdPg1ZtjHFGaXr4/etFWLD7UopYU=" crossorigin=""></script>
+<script type="importmap">{"imports":{"three":"data:text/javascript,const T=window.THREE;export const {AnimationClip,Bone,Box3,BufferAttribute,BufferGeometry,ClampToEdgeWrapping,Color,ColorManagement,DirectionalLight,DoubleSide,FileLoader,Float32BufferAttribute,FrontSide,Group,ImageBitmapLoader,InstancedBufferAttribute,InstancedMesh,InterleavedBuffer,InterleavedBufferAttribute,Interpolant,InterpolateDiscrete,InterpolateLinear,Line,LineBasicMaterial,LineLoop,LineSegments,LinearFilter,LinearMipmapLinearFilter,LinearMipmapNearestFilter,LinearSRGBColorSpace,Loader,LoaderUtils,Material,MathUtils,Matrix4,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,MirroredRepeatWrapping,NearestFilter,NearestMipmapLinearFilter,NearestMipmapNearestFilter,NumberKeyframeTrack,Object3D,OrthographicCamera,PerspectiveCamera,PointLight,Points,PointsMaterial,PropertyBinding,Quaternion,QuaternionKeyframeTrack,RepeatWrapping,SRGBColorSpace,Skeleton,SkinnedMesh,Sphere,SpotLight,Texture,TextureLoader,TriangleFanDrawMode,TriangleStripDrawMode,TrianglesDrawMode,Vector2,Vector3,VectorKeyframeTrack}=T;"}}</script>
 <script src="navigace-3d-vzhled.js?v=c38dd591"></script>
 <script src="../navigace/navigace-data.js?v=ba04e9b5"></script>
 <script src="../navigace/navigace-jmena.js?v=48b72eaf"></script>
@@ -627,7 +628,53 @@ function vzhledBodu(){                                  // ve 3D špendlíky zmi
 function schovejSipku(){if(ja)ja.getElement().firstChild.style.visibility=objektyVidet()&&(postava!=='sipka'||S.auto)?'hidden':'';}
 
 var V3=triChyba?null:window.NAV_VZHLED.modely(T),MODELY=V3&&V3.postavy;
-// pokémon jako vinylová figurka: přesný obrys z obrázku, vypouklá zepředu i zezadu; záda mají jen barvy bez obličeje
+// opravdové 3D modely pokémonů; co ve sbírce není nebo je moc velké, zůstane obrázkem
+var SBIRKA='https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/',KNIHOVNA='https://unpkg.com/three@0.159.0/examples/jsm/',nacitac=null;
+// regionální podoby mají ve sbírce vlastní složku; některé modely nekoukají dopředu
+var FORMY={'10091':'alolan/19','10100':'alolan/26','10103':'alolan/37','10104':'alolan/38','10105':'alolan/50','10106':'alolan/51','10107':'alolan/52','10108':'alolan/53','10112':'alolan/88','10114':'alolan/103','10115':'alolan/105','10161':'galar/52','10164':'galar/79','10165':'galar/80','10169':'galar/144','10170':'galar/145','10171':'galar/146','10172':'galar/199','10174':'galar/263','10175':'galar/264','10177':'galar/555','10229':'hisuian/58','10230':'hisuian/59','10231':'hisuian/100','10232':'hisuian/101','10233':'hisuian/157','10234':'hisuian/211','10235':'hisuian/215','10236':'hisuian/503','10237':'hisuian/549','10238':'hisuian/570','10239':'hisuian/571','10240':'hisuian/628','10241':'hisuian/705','10242':'hisuian/706','10243':'hisuian/713','10244':'hisuian/724'},POOTOC={363:-1.5};
+function nactiModel(sp){
+  nacitac=nacitac||Promise.all([import(KNIHOVNA+'loaders/GLTFLoader.js'),import(KNIHOVNA+'loaders/DRACOLoader.js')]).then(function(k){
+    return new k[0].GLTFLoader().setDRACOLoader(new k[1].DRACOLoader().setWorkerLimit(1).setDecoderPath(KNIHOVNA+'libs/draco/gltf/'));});
+  if(sp>10000&&!FORMY[sp])return Promise.reject(new Error('podoba bez modelu'));
+  return Promise.all([nacitac,fetch(SBIRKA+(FORMY[sp]||'regular/'+sp)+'.glb').then(function(o){
+    if(!o.ok||+o.headers.get('content-length')>7e5)throw new Error('model není nebo je moc velký');return o.arrayBuffer();})
+  ]).then(function(v){return v[0].parseAsync(v[1],'');}).then(function(g){return slozModel(g.scene,POOTOC[sp]||0);});
+}
+// jeden díl s více materiály, aby se stejní pokémoni kreslili najednou; stojí na zemi a je vysoký nejvýš 1
+function slozModel(scena,otoc){
+  var poz=[],uv=[],ix=[],mat=[],geo=new T.BufferGeometry(),v=new T.Vector3();
+  scena.updateMatrixWorld(true);
+  scena.traverse(function(o){
+    if(!o.isMesh||!o.visible)return;
+    var a=o.geometry.attributes,z=poz.length/3,i=o.geometry.index,od=ix.length;
+    for(var n=0;n<a.position.count;n++){
+      o.getVertexPosition(n,v).applyMatrix4(o.matrixWorld);poz.push(v.x,-v.z,v.y);
+      uv.push(a.uv?a.uv.getX(n):0,a.uv?a.uv.getY(n):0);
+    }
+    for(n=0;n<(i?i.count:a.position.count);n++)ix.push(z+(i?i.getX(n):n));
+    geo.addGroup(od,ix.length-od,mat.length);mat.push(latka(o.material));
+  });
+  geo.setAttribute('position',new T.Float32BufferAttribute(poz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);
+  geo.computeBoundingBox();var b=geo.boundingBox,m=Math.max(b.max.z-b.min.z,(b.max.x-b.min.x)/1.05,(b.max.y-b.min.y)/1.05);
+  if(!(m>0)||ix.length>45000)throw new Error('model je prázdný nebo moc podrobný');
+  geo.translate(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2,-b.min.z);geo.scale(1/m,1/m,1/m);geo.rotateZ(otoc);vyhlad(geo);
+  return {geo:geo,mat:mat};
+}
+// zaoblí hranaté modely: body na stejném místě dostanou společný směr světla
+function vyhlad(geo){
+  geo.computeVertexNormals();var p=geo.attributes.position.array,n=geo.attributes.normal,m={},i,k=[];
+  for(i=0;i<n.count;i++){var q=k[i]=[p[3*i],p[3*i+1],p[3*i+2]].map(function(x){return Math.round(x*2000);}).join();q=m[q]=m[q]||[0,0,0];q[0]+=n.getX(i);q[1]+=n.getY(i);q[2]+=n.getZ(i);}
+  for(i=0;i<n.count;i++){q=m[k[i]];var d=Math.hypot(q[0],q[1],q[2])||1;n.setXYZ(i,q[0]/d,q[1]/d,q[2]/d);}
+}
+function latka(p){
+  var t=p.map;
+  if(t&&t.image.width>512){                              // na mapě jsou malí, velké textury by jen braly paměť
+    var c=document.createElement('canvas'),q;c.width=c.height=512;c.getContext('2d').drawImage(t.image,0,0,512,512);
+    q=new T.CanvasTexture(c);q.wrapS=t.wrapS;q.wrapT=t.wrapT;q.flipY=t.flipY;q.colorSpace=t.colorSpace;q.repeat.copy(t.repeat);q.offset.copy(t.offset);q.rotation=t.rotation;t=q;
+  }
+  return new T.MeshLambertMaterial({map:t,color:p.color,side:T.DoubleSide,alphaTest:p.transparent||p.alphaTest?.4:0});
+}
+// náhrada, když 3D model není: vypouklý obrázek, který se natáčí za tebou, takže mu záda nikdy neuvidíš
 function figura(img){
   var V=384,N=36,OKR=16,i,j,k,q=document.createElement('canvas');q.width=q.height=V;var g=q.getContext('2d',{willReadFrequently:true});
   g.imageSmoothingQuality='high';g.drawImage(img,0,0,V,V);
@@ -652,13 +699,12 @@ function figura(img){
   var nej=0;body.forEach(function(b){if(b[3]<0)return;var v=99;kraj.forEach(function(k){var e=Math.hypot(body[k][0]-b[0],body[k][1]-b[1]);if(e<v)v=e;});b[2]=v;if(v>nej)nej=v;});
   body.forEach(function(b){if(b[3]<0)return;var t=1-Math.min(1,b[2]/(nej*.8));b[2]=Math.sqrt(1-t*t);});
   for(k=0;k<2;k++){var nove=body.map(function(b){if(b[3]<0)return 0;var s=b[2]*2,n=2;[1,-1,M,-M].forEach(function(o){var z=znam[b[3]+o];s+=z===undefined?b[2]*.5:body[z][2];n++;});return s/n;});body.forEach(function(b,i){b[2]=nove[i];});}
-  var poz=[],uv=[],ix=[],n=body.length;
-  [-.3,.22].forEach(function(hl,z){body.forEach(function(b){var bx=b[0]/N,by=b[1]/N;poz.push(bx-.5,hl*b[2],1-by);uv.push((bx+z)/2,1-by);});});
-  for(i=0;i<troj.length;i+=3){ix.push(troj[i],troj[i+1],troj[i+2]);ix.push(troj[i]+n,troj[i+2]+n,troj[i+1]+n);}
-  var geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(poz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
-  var c=document.createElement('canvas');c.width=2*V;c.height=V;g=c.getContext('2d');g.imageSmoothingQuality='high';
+  var poz=[],uv=[];
+  body.forEach(function(b){var bx=b[0]/N,by=b[1]/N;poz.push(bx-.5,-.3*b[2],1-by);uv.push(bx,1-by);});
+  var geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(poz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(troj);geo.computeVertexNormals();
+  var c=document.createElement('canvas');c.width=c.height=V;g=c.getContext('2d');g.imageSmoothingQuality='high';
   var mlha=zmensi(12),okraj=zmensi(48);
-  for(k=0;k<10;k++){g.drawImage(mlha,0,0,V,V);g.drawImage(mlha,V,0,V,V);}
+  for(k=0;k<10;k++)g.drawImage(mlha,0,0,V,V);
   for(k=0;k<4;k++)g.drawImage(okraj,0,0,V,V);             // barva kousek za obrys, ať na hraně není světlý lem
   g.drawImage(q,0,0);
   var t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
@@ -715,11 +761,13 @@ function zalozTri(gl){
   tri.kruh=new T.Group();tri.kruh.add(pohled);[[new T.CircleGeometry(.44,32),'#ffffff',.005],[new T.CircleGeometry(.38,32),'#2563eb',.01]].forEach(function(x){var o=new T.Mesh(x[0],new T.MeshBasicMaterial({color:x[1],depthWrite:false}));o.position.z=x[2];o.renderOrder=-1;o.frustumCulled=false;tri.kruh.add(o);});
   tri.scena.add(tri.kruh);
 }
-function figurka(b){                                   // mega energie i pokémoni: ze stejného obrázku jako v seznamu
+function figurka(b){                                   // mega energie je kámen, pokémon 3D model, bez něj obrázek
   var k=b.t==='m'?'mega':b.sp,f=tri.figurky[k];if(f)return f;
-  f=tri.figurky[k]={hromada:null};
-  var adresy=b.t==='m'?[MEGA_OBR]:[SPRITE+b.sp+'.png',SPRITE.replace('other/home/','')+b.sp+'.png'];
-  (function zkus(){var a=adresy.shift();if(!a)return;var im=new Image();im.crossOrigin='anonymous';im.onerror=zkus;im.onload=function(){var x=b.t==='m'?kamen(im):figura(im);f.hromada=hromada(x.geo,x.mat,b.t==='m'?400:200);mapa.triggerRepaint();obnovIkony();vyzadejObrazky();};im.src=a;})();
+  f=tri.figurky[k]={hromada:null,model:false};
+  function hotova(x,model){f.model=model;f.hromada=hromada(x.geo,x.mat,b.t==='m'?400:200);mapa.triggerRepaint();obnovIkony();vyzadejObrazky();}
+  function zObrazku(adresy){var a=adresy.shift();if(!a)return;var im=new Image();im.crossOrigin='anonymous';im.onerror=function(){zObrazku(adresy);};im.onload=function(){hotova(b.t==='m'?kamen(im):figura(im),false);};im.src=a;}
+  if(b.t==='m')zObrazku([MEGA_OBR]);
+  else nactiModel(b.sp).then(function(x){hotova(x,true);},function(){zObrazku([SPRITE+b.sp+'.png',SPRITE.replace('other/home/','')+b.sp+'.png']);});
   return f;
 }
 function barvaBodu(b){var zn=b.zn||[];return zn.length?ZNACKY[zn[0]][1]:b.t==='m'?'#c81e3a':b.t==='i'?'#0284c7':b.t==='t'?'#f97316':'#e0a800';}
@@ -784,7 +832,7 @@ function kresliTri(hlavni){
   tri.slunce.position.set(-1,-1.3,1.6).applyAxisAngle(new T.Vector3(0,0,1),azi);
   // Objekty se točí, jen když se mapa stejně hýbe (nebo když sis zvolil stálé otáčení). Čas běží jen při kreslení,
   // takže po pauze nic neposkočí; při zastavení se plynule natočí čelem k tobě.
-  var hyba=!!pohyb||mapa.isMoving()||efekty.length>0,porad=nast('toceni')!=='pohyb',toci=!klidne&&(hyba||porad);
+  var hyba=!!pohyb||mapa.isMoving()||efekty.length>0,jak=nast('toceni')||'porad',porad=jak==='porad',toci=!klidne&&jak!=='ne'&&(hyba||porad);
   tri.tempo=(tri.tempo||0)+((toci?1:0)-(tri.tempo||0))*Math.min(1,dt*(toci?3:4));tri.uhel=tri.uhel||0;tri.hodiny=(tri.hodiny||0)+dt*tri.tempo;
   if(toci)tri.uhel+=dt*.9*tri.tempo;else tri.uhel+=(Math.round(tri.uhel/6.28318)*6.28318-tri.uhel)*Math.min(1,dt*4);
   if(!toci&&tri.tempo<.02){tri.tempo=0;tri.uhel=0;}
@@ -809,7 +857,10 @@ function kresliTri(hlavni){
     zn.slice(1).forEach(function(k,j){dej(tri.prsten,p,z+v*(.04+.07*j),v*(1.05+.14*j),0,0,ZNACKY[k][1]);});
     if(b.t==='m')dej(figurka(b).hromada||tri.krystal,p,z+v*(.12+.05*Math.sin(t*2+kolem)*Z),v,azi+tri.uhel+kolem*Z+skok*9);
     else if(b.t==='t')dej(tri.tramvaj,p,z+v*.12,v*1.05,azi+.5);
-    else if(b.sp)dej(figurka(b).hromada||tri.hvezda,p,z+v*(.1+.05*Math.abs(Math.sin(t*2.2+kolem))*Z),v*1.15,azi+celem(tri.uhel+kolem*Z)+skok*9);
+    else if(b.sp){
+      var fg=figurka(b);
+      dej(fg.hromada||tri.hvezda,p,z+v*(.1+.05*Math.abs(Math.sin(t*2.2+kolem))*Z),v*1.15,azi+(fg.model?celem(tri.uhel+kolem*Z):.4*Math.sin(t*1.3+kolem)*Z)+skok*9);
+    }
     else dej(tri.hvezda,p,z+v*.08,v,azi+.6*Math.sin(t*1.5)*Z+skok*9);
     if(dalsi)dej(tri.sloup,p,0,v);
   }
@@ -854,7 +905,7 @@ function vyberPostavu(){
   });
 }
 mapa.on('zoom',schovejSipku);
-window.__tri=function(){return tri&&{krystaly:(tri.figurky.mega&&tri.figurky.mega.hromada||tri.krystal).count,podstavce:tri.podstavec.count,figurky:Object.keys(tri.figurky).reduce(function(a,k){var h=tri.figurky[k].hromada;return a+(h&&k!=='mega'?h.count:0);},0),sloup:tri.sloup.count,stromy:tri.stromy[0].count+tri.stromy[1].count,postava:Object.keys(tri.postavy).filter(function(k){return tri.postavy[k].visible;})[0]||null,faze:tri.faze,uhel:tri.uhel||0,tempo:tri.tempo||0,trojuhelniku:tri.kresli.info.render.triangles,chyba:triChyba};};
+window.__tri=function(){return tri&&{krystaly:(tri.figurky.mega&&tri.figurky.mega.hromada||tri.krystal).count,podstavce:tri.podstavec.count,figurky:Object.keys(tri.figurky).reduce(function(a,k){var h=tri.figurky[k].hromada;return a+(h&&k!=='mega'?h.count:0);},0),sloup:tri.sloup.count,stromy:tri.stromy[0].count+tri.stromy[1].count,postava:Object.keys(tri.postavy).filter(function(k){return tri.postavy[k].visible;})[0]||null,faze:tri.faze,uhel:tri.uhel||0,tempo:tri.tempo||0,modely:Object.keys(tri.figurky).filter(function(k){return tri.figurky[k].model;}),trojuhelniku:tri.kresli.info.render.triangles,chyba:triChyba};};
 
 /* ---------- stromy v parcích ---------- */
 var stromy=[],stromyU=null;
@@ -957,7 +1008,7 @@ function vyberZ(box,moznosti,ted,dej){
 function nastaveni(){
   vyberPostavu();
   vyberZ($('nSvetlo'),[['auto','Podle slunce'],['den','Světlá'],['noc','Tmavá']],nast('svetlo')||'auto',function(v){nast('svetlo',v);podklad();nastaveni();});
-  vyberZ($('nToceni'),[['porad','Pořád'],['pohyb','Jen za chůze']],nast('toceni')||'porad',function(v){nast('toceni',v);mapa.triggerRepaint();nastaveni();});
+  vyberZ($('nToceni'),[['porad','Pořád'],['pohyb','Jen za chůze'],['ne','Vůbec']],nast('toceni')||'porad',function(v){nast('toceni',v);mapa.triggerRepaint();nastaveni();});
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   $('nPlocha').style.display=vApce?'none':'';
