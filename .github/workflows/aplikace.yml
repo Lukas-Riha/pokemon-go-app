@@ -8,7 +8,7 @@ permissions:
 jobs:
   sestavit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Sestavit a podepsat
@@ -21,6 +21,23 @@ jobs:
           echo "$KLIC_B64" | base64 -d > "$KLIC"
           bash sestav.sh
           rm -f "$KLIC"
+      - name: Vyzkoušet v emulátoru
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          O="system-images;android-34;google_apis;x86_64"
+          sdkmanager emulator "$O" > /dev/null
+          echo no | avdmanager create avd -n t -k "$O" -d pixel_6 > /dev/null
+          (emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.txt 2>&1 &)
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 8
+          bash zkouska.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snimky
+          path: snimky
       - name: Vydat
         env:
           GH_TOKEN: ${{ github.token }}
