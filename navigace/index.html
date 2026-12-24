@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=1dcd0552">
+<link rel="stylesheet" href="navigace-3d.css?v=e4e784db">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -357,12 +357,37 @@ function otocSipku(){
   if(smerCile===null){$('sipka').textContent='';return;}
   var x=$('sipka').querySelector('span');
   if(!x){$('sipka').innerHTML='<span>'+SIPKA+'</span>';x=$('sipka').firstChild;}
-  x.style.transform='rotate('+Math.round(smerCile-(kompas===null?0:kompas))+'deg)';
+  x.style.transform='rotate('+Math.round(smerCile-(natoceni()||0))+'deg)';
+}
+// kam míří telefon ležící i držený skoro svisle: horní hrana displeje, u svislého se přidá směr zadní strany
+function smerTelefonu(al,be,ga){
+  var r=Math.PI/180,ca=Math.cos(al*r),sa=Math.sin(al*r),cb=Math.cos(be*r),sb=Math.sin(be*r),cg=Math.cos(ga*r),sg=Math.sin(ga*r);
+  var w=Math.max(0,Math.min(1,(sb-.7)/.3)),v=-sa*cb-w*(ca*sg+sa*sb*cg),s=ca*cb-w*(sa*sg-ca*sb*cg);
+  return (Math.atan2(v,s)/r+360)%360;
 }
 function naKompas(e){
-  var h=typeof e.webkitCompassHeading==='number'?e.webkitCompassHeading:(e.absolute&&e.alpha!==null?360-e.alpha:null);
+  var h=typeof e.webkitCompassHeading==='number'?e.webkitCompassHeading:(e.absolute&&e.alpha!==null?smerTelefonu(e.alpha,e.beta||0,e.gamma||0):null);
   if(h===null)return;
-  kompas=(h+((screen.orientation&&screen.orientation.angle)||0))%360;otocSipku();otocMe();otacej();
+  kompas=(h+((screen.orientation&&screen.orientation.angle)||0))%360;
+  if(usek){usek.x+=Math.cos(kompas*Math.PI/180);usek.y+=Math.sin(kompas*Math.PI/180);usek.n++;}
+  otocSipku();otocMe();otacej();
+}
+// Kompas ve městě (tramvaje, auta, pouzdro) klidně lže o desítky stupňů. Každých 12 m chůze se srovná
+// podle toho, kudy se opravdu jde; mezi tím hlídá jen otočení telefonu.
+var usek=null,kurzPesi=null,oprava=5,srovnano=false;    // 5° = o tolik se v Brně liší magnetický sever od skutečného
+function natoceni(){return S.auto?kurz:kompas===null?kurzPesi:(kompas+oprava+360)%360;}
+function srovnejKompas(p,presnost,v,ted){
+  if(S.auto||presnost>25||(typeof v==='number'&&v<.3)){usek=null;return;}
+  var novy={p:p,cas:ted,x:0,y:0,n:0};
+  if(!usek||ted-usek.cas>25000){usek=novy;return;}
+  var d=m(usek.p,p),u=usek;if(d<12)return;
+  usek=novy;
+  if(d/Math.max(.5,(ted-u.cas)/1000)>4)return;          // skok GPS nebo jízda
+  kurzPesi=azimut(u.p,p);
+  if(!u.n||Math.hypot(u.x,u.y)/u.n<.8)return;           // telefon se cestou točil, z toho se nic nepozná
+  var o=((kurzPesi-Math.atan2(u.y,u.x)*180/Math.PI-oprava+540)%360+360)%360-180;
+  oprava+=o*(srovnano?.5:1);srovnano=true;
+  if(window.NavigaceApp&&NavigaceApp.oprava)NavigaceApp.oprava(oprava);
 }
 window.addEventListener('deviceorientationabsolute',naKompas);
 window.addEventListener('deviceorientation',naKompas);
@@ -371,17 +396,18 @@ document.addEventListener('click',function(){
 },{once:true});
 
 /* ---------- kamera: jde za tebou a otáčí se, kam koukáš ---------- */
-// Pěšky podle kompasu, autem podle směru jízdy (v držáku kompas lže).
-var kurz=null,otocka=0,otacim=false,prstu=0,kolecko=0;
+// Pěšky podle srovnaného kompasu, autem podle směru jízdy (v držáku kompas lže).
+var kurz=null,otocka=0,otacim=false,prstu=0,kolecko=0,vyskaKarty=0;
 function saha(){return prstu>0||Date.now()-kolecko<400;}   // když mapu držíš, kamera ti neutíká
 function chtenyUhel(){
   if(S.sever)return 0;
   if(!sleduj)return null;                              // když mapou hýbeš, neotáčí se ti pod prstem
-  return S.auto?kurz:kompas;
+  return natoceni();
 }
 function odsazeni(){                                   // při sledování jsi dole a je vidět víc před tebou
-  var v=$('mapa').clientHeight,k=vybiram?0:$('karta').offsetHeight;
-  return {left:0,right:0,bottom:k,top:vybiram||!sleduj||(S.sever&&S.plocha)?0:Math.round((v-k)*.6)};
+  // na půl obrazovky může být okno i nižší než karta; záporné odsazení mapu natrvalo rozbije
+  var v=$('mapa').clientHeight,k=vybiram?0:Math.max(0,Math.min(vyskaKarty,v-40));
+  return {left:0,right:0,bottom:k,top:vybiram||!sleduj||(S.sever&&S.plocha)?0:Math.max(0,Math.round((v-k)*.6))};
 }
 function naklon(){return S.plocha||vybiram?0:S.auto?62:58;}
 function kamera(p,zoom){
@@ -453,7 +479,7 @@ window.__svetlo=function(kdy){return kdy?fazeDne(kdy):faze;};
 
 /* ---------- mapa ---------- */
 var STRED=BODY[S.poradi[0]]?BODY[S.poradi[0]].ll:[49.1997,16.6077],mapa,vybiram=false;
-var ja=null,poloha=null,sleduj=true;
+var ja=null,poloha=null,sleduj=true,dvema=false,sledovalPred=true,poKolecku=0;
 try{
   mapa=new maplibregl.Map({container:'mapa',center:[STRED[1],STRED[0]],zoom:16,pitch:naklon(),maxPitch:70,minZoom:9,maxZoom:19.5,attributionControl:false,
     dragRotate:false,pitchWithRotate:false,touchPitch:false,canvasContextAttributes:{antialias:true},pixelRatio:Math.min(window.devicePixelRatio||1,2),fadeDuration:0});
@@ -464,8 +490,14 @@ mapa.touchZoomRotate.disableRotation();
 mapa.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© OpenStreetMap'}),'bottom-left');
 window.__mapa=mapa;
 function sbalPopisek(){var a=document.querySelector('.maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open');}}   // zbyde jen ⓘ
-['touchstart','touchend','touchcancel'].forEach(function(t){$('mapa').addEventListener(t,function(e){prstu=e.touches.length;},{passive:true});});
-$('mapa').addEventListener('wheel',function(){kolecko=Date.now();},{passive:true});
+['touchstart','touchend','touchcancel'].forEach(function(t){$('mapa').addEventListener(t,function(e){
+  prstu=e.touches.length;
+  if(t==='touchstart'&&prstu===1){dvema=false;sledovalPred=sleduj;}
+  if(prstu>1){dvema=true;if(sledovalPred&&!sleduj)drzMe(true);}   // první prst mapu maličko posunul, ale je to přiblížení
+  if(!prstu&&dvema&&sleduj)zpetNaMe();
+},{passive:true});});
+$('mapa').addEventListener('wheel',function(){kolecko=Date.now();clearTimeout(poKolecku);poKolecku=setTimeout(function(){if(sleduj)zpetNaMe();},450);},{passive:true});
+mapa.on('resize',function(){if(!vybiram)kamera(sleduj?videt:null);});
 
 function obarvi(styl){
   styl=JSON.parse(JSON.stringify(styl));
@@ -873,7 +905,7 @@ function kresliTri(hlavni){
   });
   hr.forEach(function(h){h.instanceMatrix.needsUpdate=true;if(h.instanceColor)h.instanceColor.needsUpdate=true;});
   // ty
-  var kdo=S.auto?'auto':postava,h=S.auto?kurz:kompas;
+  var kdo=S.auto?'auto':postava,h=natoceni();
   Object.keys(tri.postavy).forEach(function(k){tri.postavy[k].visible=false;});
   tri.kruh.visible=!!videt&&kdo!=='sipka';
   if(videt&&kdo!=='sipka'){
@@ -1212,7 +1244,7 @@ function pridej(kam){
   zmena(function(){S.vlastni.push(b);S.poradi.splice(Math.max(0,Math.min(kam,S.poradi.length)),0,b.id);});
   $('sour').value='';$('jmeno').value='';$('navrhy').textContent='';
   document.querySelectorAll('#znacky input').forEach(function(x){x.checked=false;});$('oVlozit').classList.remove('otevrene');
-  pustMe();plynule(p,16.5);
+  drzMe(false);plynule(p,16.5);
   hlaska(daleko>3000?'Pozor, bod je '+(daleko/1000).toFixed(1).replace('.',',')+' km daleko. Zpět ho zruší.':'Bod přidán');
 }
 function zeSchranky(samo){
@@ -1239,10 +1271,10 @@ $('jmeno').addEventListener('input',function(){
 /* ---------- výběr místa z mapy ---------- */
 // při vybírání je mapa kolmo shora, ať špendlík ukazuje přesně
 function mireni(zapnout,p){vybiram=zapnout;document.body.classList.toggle('vybira',zapnout);$('vyber').classList.toggle('otevrene',zapnout);vzhledBodu();kamera(p,p?Math.max(mapa.getZoom(),17.2):0);}
-function vyber(zapnout){pustMe();mireni(zapnout);$('oVlozit').classList.toggle('otevrene',!zapnout);}
+function vyber(zapnout){drzMe(false);mireni(zapnout);$('oVlozit').classList.toggle('otevrene',!zapnout);}
 var presouvany=null;
 function zacniPosun(id){
-  presouvany=id;pustMe();$('vTady').textContent='Přesunout sem';mireni(true,BODY[id].ll);
+  presouvany=id;drzMe(false);$('vTady').textContent='Přesunout sem';mireni(true,BODY[id].ll);
 }
 function konecPosunu(){presouvany=null;$('vTady').textContent='Vybrat tohle místo';mireni(false);}
 function posun(id,ll){
@@ -1425,13 +1457,18 @@ $('bZpet').onclick=function(){
   var h=S.historie.pop();if(!h){hlaska('Není co vracet');return;}
   var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.posun=x[3]||{};uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});kandPamet={};posledniCil=null;uloz();kresli();
 };
-function pustMe(){sleduj=false;$('bSleduj').classList.remove('on');}
+// Přiblížení dvěma prsty nebo kolečkem sledování nepustí, drží tě uprostřed; pustí ho až posun jedním prstem.
+function drzMe(ano){
+  sleduj=ano;$('bSleduj').classList.toggle('on',ano);
+  [mapa.touchZoomRotate,mapa.scrollZoom].forEach(function(x){x.disable();x.enable(ano?{around:'center'}:undefined);});
+}
+function zpetNaMe(){casZoomu=Date.now()+60000;if(videt&&!vybiram)plynule(videt);otacej();}   // v autě minutu neměnit přiblížení, které sis nastavil
 $('bSleduj').onclick=function(){
-  sleduj=!sleduj;this.classList.toggle('on',sleduj);
-  if(sleduj&&poloha){pohyb=null;kamera(videt||poloha,Math.max(mapa.getZoom(),S.auto?15.5:16.5));otacej();}
+  drzMe(!sleduj);
+  if(sleduj&&poloha){pohyb=null;kamera(videt||poloha,Math.max(mapa.getZoom(),14));otacej();}
   if(!poloha)hlaska('Ještě nemám polohu. Zkontroluj, že je povolená.');
 };
-mapa.on('dragstart',pustMe);
+mapa.on('dragstart',function(){if(!dvema)drzMe(false);});drzMe(true);
 $('bKompas').onclick=function(){S.sever=!S.sever;uloz();tlacitkoKompas();if(S.sever){otocka=0;plynule();}else otacej();};
 $('b3d').onclick=function(){
   S.plocha=!S.plocha;uloz();tlacitko3d();vzhledBodu();obnovIkony();
@@ -1462,10 +1499,9 @@ function karta(vic){$('karta').classList.toggle('vic',vic);$('tahlo').setAttribu
     el.addEventListener('pointerup',function(){y0=null;});el.addEventListener('pointercancel',function(){y0=null;});
   });
   $('tahlo').addEventListener('click',function(){if(!tazeno)karta(!$('karta').classList.contains('vic'));tazeno=false;});
-  var vyska=0;
   function zmer(){                                       // rozbalená karta mapu jen překryje, záběr se nehne
-    var k=$('karta'),v=k.offsetHeight;if(k.classList.contains('vic')||v===vyska)return;
-    vyska=v;document.documentElement.style.setProperty('--karta',v+'px');if(!vybiram&&!saha())kamera(sleduj?videt:null);}
+    var k=$('karta'),v=k.offsetHeight;if(k.classList.contains('vic')||v===vyskaKarty)return;
+    vyskaKarty=v;document.documentElement.style.setProperty('--karta',v+'px');if(!vybiram&&!saha())kamera(sleduj?videt:null);}
   if(window.ResizeObserver)new ResizeObserver(zmer).observe($('karta'));else zmer();
 })();
 
@@ -1474,7 +1510,7 @@ var rychlost=0,minuly=null,videt=null,pohyb=null,casZoomu=0;
 function azimut(a,b){return (Math.atan2((b[1]-a[1])*72700,(b[0]-a[0])*111200)*180/Math.PI+360)%360;}
 function otocMe(){
   if(!ja)return;
-  var h=S.auto?kurz:kompas;ja.getElement().firstChild.classList.toggle('bezsmeru',h===null);if(h!==null)ja.setRotation(h);
+  var h=natoceni();ja.getElement().firstChild.classList.toggle('bezsmeru',h===null);if(h!==null)ja.setRotation(h);
 }
 function ukaz(p){videt=p;ja.setLngLat([p[1],p[0]]);if(sleduj&&!vybiram&&!saha()&&!mapa.isEasing())kamera(p);}
 // poloha chodí jednou za vteřinu; mezi tím se šipka plynule posouvá
@@ -1509,7 +1545,7 @@ if(navigator.geolocation){
       var el=document.createElement('div');el.innerHTML='<div class="ja bezsmeru">'+SIPKA+'<div class="tecka"></div></div>';el.style.pointerEvents='none';el.style.zIndex=3;
       ja=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([poloha[1],poloha[0]]).addTo(mapa);
     }
-    ujdi(poloha,c.accuracy||0);sazej();
+    srovnejKompas(poloha,c.accuracy||0,c.speed,ted);ujdi(poloha,c.accuracy||0);sazej();
     stavCile();otocMe();schovejSipku();
     var kam=S.auto&&naCare?naCare:poloha;                 // v autě drží šipku na silnici
     if(prvni){videt=kam;ja.setLngLat([kam[1],kam[0]]);if(sleduj&&!vybiram)kamera(kam,16.7);}

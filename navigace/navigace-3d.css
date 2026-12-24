@@ -8,7 +8,7 @@
   button.on{background:#104c49;color:#8effdb;border-color:var(--zelena)}
   svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #obal{position:fixed;inset:0}
-  #mapa{position:absolute;inset:0;background:#efe9df}
+  #mapa{position:absolute;inset:0;min-width:200px;min-height:200px;background:#efe9df}   /* při změně okna projde i výškou 1 px a na té se 3D mapa zasekne */
   #mapa.tmava{background:#141b25}
   .maplibregl-ctrl-bottom-left{bottom:calc(var(--karta) + 2px)}
   .plovouci{position:absolute;z-index:5;box-shadow:0 3px 12px rgba(0,0,0,.3)}
@@ -190,3 +190,28 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
 .bod i{background:#173c42;color:white;border:2px solid white}
 #trasy li.ted .jm,#cloud a{color:var(--accent)}
 #seznam li.tazeny{background:var(--well)}
+
+/* Půl obrazovky: karta je jeden řádek, zbytek se ukáže vytažením. */
+@media (max-height:540px){
+  #karta:not(.vic){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:0 8px 7px;border-radius:18px 18px 0 0}
+  #karta:not(.vic)>#tahlo,#karta:not(.vic)>#postup{grid-column:1/-1}
+  #karta:not(.vic)>#souhrn,#karta:not(.vic) #bZpet,#karta:not(.vic) #bVlozit{display:none}
+  #karta:not(.vic)>#postup{order:9;margin:6px 0 0;height:4px}
+  #karta.vic{max-height:100%;overflow:auto}
+  #tahlo{height:26px;margin:-6px 0 -5px}
+  #tahlo::before{width:36px;height:4px}
+  #nahore{height:46px;gap:11px}
+  #karta .bod,#karta .bod.foto{width:42px;height:42px}#karta .bod img{width:32px;height:32px}#karta .bod.foto img{width:42px;height:42px}
+  #cilIkona{width:44px;height:44px}
+  #cilNazev{font-size:12px}
+  #cilKde b{font-size:23px}#cilKde span{font-size:12px}
+  #sipka,body.autem #sipka{width:44px;height:44px;font-size:28px}#sipka svg{width:24px;height:24px}
+  body.autem #cilKde b{font-size:28px}
+  #akce{margin-top:0}
+  #karta:not(.vic) #akce{display:block}
+  #akce button{height:46px}
+  #karta:not(.vic) #hotovo{width:100%;padding:0 14px;font-size:15px;gap:6px}
+  #karta.vic #akce{margin-top:8px}
+  #bTrasy{top:8px;left:8px;padding:7px 11px;min-height:40px;font-size:13px}
+  #pravo{top:8px;right:8px}#pravo button{width:44px;height:44px}
+}
