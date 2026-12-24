@@ -38,15 +38,15 @@ import org.json.JSONObject;
 
 /** Když je mapa schovaná, drží v oznámení další zastávku, směr a vzdálenost. */
 public class Pruvodce extends Service implements LocationListener, SensorEventListener {
-    static final String HOTOVO = "hotovo", KONEC = "konec", VYPNOUT = "vypnout";
-    static volatile boolean bezi;
+    static final String HOTOVO = "hotovo", VYPNOUT = "vypnout";
+    static Pruvodce ja;
     private static final int CISLO = 1;
-    private JSONObject trasa;
+    private JSONObject trasa = new JSONObject();
     private Location tady;
     private float natoceni = Float.NaN;     // kam míří telefon
     private String ohlaseno = "", naposled = "";
     private long casOznameni;
-    private boolean posloucham;
+    private boolean posloucham, vPopredi;
     private Okenko okenko;
     private Bitmap obrazek;
     private String ciObrazek = "";
@@ -58,19 +58,52 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    /** Spouští se, dokud je mapa otevřená: ze schované aplikace by Android službu s polohou nemusel povolit. */
+    static void spust(Context c) {
+        if (ja != null || !maTrasu(c)) return;
+        try { c.startService(new Intent(c, Pruvodce.class)); } catch (IllegalStateException e) { /* zkusí se znovu při dalším návratu nebo změně trasy */ }
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        ja = this;
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("trasa", "Průběh trasy", NotificationManager.IMPORTANCE_LOW));
+    }
+
     @Override public int onStartCommand(Intent i, int f, int id) {
         String co = i == null ? null : i.getAction();
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("trasa", "Průběh trasy", NotificationManager.IMPORTANCE_LOW));
-        try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); }
+        nacti();
         if (HOTOVO.equals(co)) hotovo();
-        Notification n = oznameni();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(CISLO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(CISLO, n);
-        bezi = true;
-        if (KONEC.equals(co) || VYPNOUT.equals(co) || dalsi() == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY; }
+        if (VYPNOUT.equals(co) || dalsi() == null) { konec(); return START_NOT_STICKY; }
+        if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
+        else try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(CISLO, oznameni(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(CISLO, oznameni());
+            vPopredi = true;
+        } catch (SecurityException | IllegalStateException e) { konec(); return START_NOT_STICKY; }
+        if (Mapa.vidno) return START_NOT_STICKY;
         poslouchej();
         naOkenko();
         return START_NOT_STICKY;
+    }
+
+    /** Mapa se schovala nebo zase otevřela. */
+    void mapaVidet(boolean ano) {
+        if (ano) prestan();
+        else { nacti(); naposled = ""; casOznameni = 0; if (dalsi() == null) { konec(); return; } poslouchej(); naOkenko(); }
+        if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
+    }
+
+    private void nacti() { try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); } }
+    private void konec() { prestan(); if (vPopredi) stopForeground(STOP_FOREGROUND_REMOVE); vPopredi = false; ja = null; stopSelf(); }
+
+    /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
+    private void prestan() {
+        if (okenko != null) okenko.schovej();
+        okenko = null; tady = null;
+        if (!posloucham) return;
+        posloucham = false;
+        getSystemService(LocationManager.class).removeUpdates(this);
+        getSystemService(SensorManager.class).unregisterListener(this);
     }
 
     private void poslouchej() {
@@ -82,7 +115,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER))   // bez vyžádané přesnosti by poloha chodila jen občas
                 lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(2000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(3).build(), getMainExecutor(), this);
             else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 3, this);
-        } catch (SecurityException e) { stopSelf(); return; }
+        } catch (SecurityException e) { konec(); return; }
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (s != null) sm.registerListener(this, s, Okenko.chce(this) ? 100000 : 500000);
@@ -91,14 +124,13 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     }
 
     @Override public void onDestroy() {
-        bezi = false;
-        if (okenko != null) okenko.schovej();
-        getSystemService(LocationManager.class).removeUpdates(this);
-        getSystemService(SensorManager.class).unregisterListener(this);
+        prestan();
+        if (ja == this) ja = null;
         super.onDestroy();
     }
 
     @Override public void onLocationChanged(Location l) {
+        if (!posloucham) return;
         tady = l;
         try {                                // stopa pro mapu, ať po návratu sedí ušlé kilometry
             if (l.getAccuracy() <= 40) {
@@ -232,6 +264,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (s == null) return b.setContentTitle("Trasa je celá!").build();
+        if (Mapa.vidno) return b.setContentTitle("Mapa je otevřená").setContentText("Když ji schováš, uvidíš tu další zastávku.").build();
         spocti(s);
         int h = trasa.optInt("hotovo"), c = trasa.optInt("celkem");
         JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);

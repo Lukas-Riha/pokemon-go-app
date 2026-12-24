@@ -96,13 +96,14 @@ public class Mapa extends Activity {
         super.onResume();
         vidno = true;
         web.onResume();
-        if (Pruvodce.bezi) startService(new Intent(this, Pruvodce.class).setAction(Pruvodce.KONEC));
+        if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(true); else pruvodce();
     }
 
-    /** Službu s polohou smí Android spustit jen dokud je okno ještě vidět, proto už tady. */
+    private void pruvodce() { if (vidno && smiPolohu()) Pruvodce.spust(this); }
+
     @Override protected void onPause() {
         vidno = false;
-        if (!isFinishing() && smiPolohu() && Pruvodce.maTrasu(this)) { Pruvodce.bezi = true; startForegroundService(new Intent(this, Pruvodce.class)); }
+        if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(false);
         web.onPause();
         super.onPause();
     }
@@ -114,7 +115,7 @@ public class Mapa extends Activity {
     /** Tohle vidí stránka jako window.NavigaceApp. */
     private class Most {
         private SharedPreferences pamet() { return Pruvodce.pamet(Mapa.this); }
-        @JavascriptInterface public void trasa(String json) { if (nase) pamet().edit().putString("trasa", json).apply(); }
+        @JavascriptInterface public void trasa(String json) { if (!nase) return; pamet().edit().putString("trasa", json).apply(); runOnUiThread(Mapa.this::pruvodce); }
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
         @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }

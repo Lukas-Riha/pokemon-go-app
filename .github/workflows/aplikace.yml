@@ -34,6 +34,7 @@ jobs:
       matrix:
         include:
           - {android: 34, test: zkouska}
+          - {android: 36, test: zkouska}
           - {android: 34, test: zkouska-navraty}
           - {android: 36, test: zkouska-navraty}
     steps:

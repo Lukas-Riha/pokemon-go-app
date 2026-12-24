@@ -45,7 +45,7 @@ D=$(ozn); echo "$D"; echo "$D" | grep -q "subText=.*2 / "; zkus "Hotovo odškrtn
 adb exec-out screencap -p > snimky/3-dalsi.png
 adb shell cmd statusbar collapse; adb shell am start -W -n $B/.Mapa; sleep 12
 adb exec-out screencap -p > snimky/4-navrat.png
-[ -z "$(ozn)" ]; zkus "po návratu na mapu oznámení zmizí" $?
+ozn | grep -q "title=.*Mapa je otev"; zkus "po návratu na mapu je oznámení v klidu" $?
 [ -z "$(ram)" ]; zkus "po návratu na mapu zmizí i okénko" $?
 adb logcat -d -b crash > snimky/pady.log; [ ! -s snimky/pady.log ] || ! grep -q "$B" snimky/pady.log; zkus "aplikace nespadla" $?
 adb logcat -d | grep -iE "chromium.*(ERROR|Uncaught|CONSOLE)|AndroidRuntime" | tail -40 > snimky/konzole.log
