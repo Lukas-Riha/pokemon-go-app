@@ -706,23 +706,37 @@ function figurka(b){                                   // mega energie i pokémo
   return f;
 }
 function barvaBodu(b){var zn=b.zn||[];return zn.length?ZNACKY[zn[0]][1]:b.t==='m'?'#c81e3a':b.t==='i'?'#0284c7':b.t==='t'?'#f97316':'#e0a800';}
-// ikona do karty: tentýž 3D model, vyfocený jednou do obrázku
-var fotak=null,FOTKY={};
+// ikona do karty: tentýž 3D model, vyfocený jednou do obrázku. Fotí se v plátně mapy při jejím kreslení;
+// druhé 3D plátno na stránce v Androidu rozbíjí kreslení mapy (zbyl z ní jen roh).
+var fotak=null,FOTKY={},kVyfoceni={};
 function ikona3d(b){
   if(!tri||!ve3d())return null;
   var h=b.t==='t'?tri.tramvaj:b.t==='m'||b.sp?figurka(b).hromada:tri.hvezda;if(!h)return null;
   var barva=barvaBodu(b),k=(b.t==='m'?'m':b.sp||b.t)+barva;if(FOTKY[k])return FOTKY[k];
-  try{
-    if(!fotak){
-      fotak={r:new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}),s:new T.Scene(),k:new T.PerspectiveCamera(22,1,.1,20),pod:new T.Mesh(tri.podstavec.geometry,new T.MeshLambertMaterial()),vrch:new T.Mesh(tri.vrch.geometry,new T.MeshLambertMaterial({color:'#ffffff'}))};
-      fotak.r.setSize(192,192,false);fotak.k.up.set(0,0,1);fotak.k.position.set(0,-3.5,1.75);fotak.k.lookAt(0,0,.58);
-      var sv=new T.HemisphereLight('#ffffff','#b9a892',2.3),sl=new T.DirectionalLight('#fff6e4',2);sv.position.set(0,0,1);sl.position.set(-1,-1.3,1.6);fotak.s.add(sv,sl,fotak.pod,fotak.vrch);
+  kVyfoceni[k]={h:h,barva:barva,t:b.t};mapa.triggerRepaint();return null;
+}
+function vyfot(R){
+  var N=192,klice=Object.keys(kVyfoceni);if(!klice.length)return;
+  if(!fotak){
+    fotak={cil:new T.WebGLRenderTarget(N,N,{samples:4}),s:new T.Scene(),k:new T.PerspectiveCamera(22,1,.1,20),pod:new T.Mesh(tri.podstavec.geometry,new T.MeshLambertMaterial()),vrch:new T.Mesh(tri.vrch.geometry,new T.MeshLambertMaterial({color:'#ffffff'}))};
+    fotak.k.up.set(0,0,1);fotak.k.position.set(0,-3.5,1.75);fotak.k.lookAt(0,0,.58);
+    var sv=new T.HemisphereLight('#ffffff','#b9a892',2.3),sl=new T.DirectionalLight('#fff6e4',2);sv.position.set(0,0,1);sl.position.set(-1,-1.3,1.6);fotak.s.add(sv,sl,fotak.pod,fotak.vrch);
+  }
+  var data=new Uint8Array(N*N*4),c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=N;
+  R.resetState();R.setClearColor('#000000',0);
+  klice.forEach(function(k){
+    var q=kVyfoceni[k],x=new T.Mesh(q.h.geometry,q.h.material),o=g.createImageData(N,N);
+    fotak.pod.material.color.set(q.barva);x.position.z=q.t==='m'?.16:.12;x.rotation.z=q.t==='t'?.5:q.t==='m'?-.35:0;x.scale.setScalar(q.t==='t'?.95:1.05);
+    fotak.s.add(x);R.setRenderTarget(fotak.cil);R.clear();R.render(fotak.s,fotak.k);fotak.s.remove(x);
+    R.readRenderTargetPixels(fotak.cil,0,0,N,N,data);
+    for(var y=0;y<N;y++)for(var i=0;i<N;i++){           // obrázek je vzhůru nohama a v lineárních barvách
+      var z=((N-1-y)*N+i)*4,kam=(y*N+i)*4,al=data[z+3];if(!al)continue;
+      for(var b=0;b<3;b++){var v=Math.min(1,data[z+b]/al);o.data[kam+b]=255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055);}
+      o.data[kam+3]=al;
     }
-    fotak.pod.material.color.set(barva);
-    var x=new T.Mesh(h.geometry,h.material);x.position.z=b.t==='m'?.16:.12;x.rotation.z=b.t==='t'?.5:b.t==='m'?-.35:0;x.scale.setScalar(b.t==='t'?.95:1.05);
-    fotak.s.add(x);fotak.r.render(fotak.s,fotak.k);fotak.s.remove(x);
-    return FOTKY[k]=fotak.r.domElement.toDataURL();
-  }catch(e){return null;}
+    g.putImageData(o,0,0);FOTKY[k]=c.toDataURL();
+  });
+  kVyfoceni={};R.setRenderTarget(null);obnovIkony();
 }
 var casIkon=0;
 function obnovIkony(){clearTimeout(casIkon);casIkon=setTimeout(function(){$('cilIkona').dataset.id='';potichu=true;stavCile();potichu=false;dalsiZastavky();},60);}
@@ -787,6 +801,7 @@ function kresliTri(hlavni){
   }
   if(efekty.length)mapa.triggerRepaint();
   var pl=mapa.getCanvas(),R=tri.kresli;
+  vyfot(R);
   R.resetState();R.setViewport(0,0,pl.width,pl.height);
   ['color','groundColor'].forEach(function(k){tri.svetlo2[k].copy(tri.svetlo[k]);});tri.svetlo2.intensity=tri.svetlo.intensity;tri.slunce2.color.copy(tri.slunce.color);tri.slunce2.intensity=tri.slunce.intensity;tri.slunce2.position.copy(tri.slunce.position);
   R.render(tri.les,tri.kamera);R.clearDepth();           // stromy se za domy schovají, zastávky ne
