@@ -374,8 +374,9 @@ function naKompas(e){
 }
 // Kompas ve městě (tramvaje, auta, pouzdro) klidně lže o desítky stupňů. Každých 12 m chůze se srovná
 // podle toho, kudy se opravdu jde; mezi tím hlídá jen otočení telefonu.
-var usek=null,kurzPesi=null,oprava=5,srovnano=false;    // 5° = o tolik se v Brně liší magnetický sever od skutečného
+var usek=null,kurzPesi=null,oprava=5,minulaOprava=null;    // 5° = o tolik se v Brně liší magnetický sever od skutečného
 function natoceni(){return S.auto?kurz:kompas===null?kurzPesi:(kompas+oprava+360)%360;}
+function rozdilUhlu(a,b){return ((a-b+540)%360+360)%360-180;}
 function srovnejKompas(p,presnost,v,ted){
   if(S.auto||presnost>25||(typeof v==='number'&&v<.3)){usek=null;return;}
   var novy={p:p,cas:ted,x:0,y:0,n:0};
@@ -385,8 +386,9 @@ function srovnejKompas(p,presnost,v,ted){
   if(d/Math.max(.5,(ted-u.cas)/1000)>4)return;          // skok GPS nebo jízda
   kurzPesi=azimut(u.p,p);
   if(!u.n||Math.hypot(u.x,u.y)/u.n<.8)return;           // telefon se cestou točil, z toho se nic nepozná
-  var o=((kurzPesi-Math.atan2(u.y,u.x)*180/Math.PI-oprava+540)%360+360)%360-180;
-  oprava+=o*(srovnano?.5:1);srovnano=true;
+  var nova=kurzPesi-Math.atan2(u.y,u.x)*180/Math.PI,o=rozdilUhlu(nova,oprava),shoda=minulaOprava===null?0:rozdilUhlu(minulaOprava,nova);
+  // dva úseky po sobě tvrdí totéž: platí jejich průměr; jeden odlišný (třeba skok GPS) posune směr jen napůl
+  oprava=(minulaOprava===null?nova:Math.abs(shoda)<40?nova+shoda/2:oprava+o/2)%360;minulaOprava=nova;
   if(window.NavigaceApp&&NavigaceApp.oprava)NavigaceApp.oprava(oprava);
 }
 window.addEventListener('deviceorientationabsolute',naKompas);
