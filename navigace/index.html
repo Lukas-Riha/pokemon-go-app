@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=4dbbb1c1">
+<link rel="stylesheet" href="navigace-3d.css?v=9c83b5e5">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -26,7 +26,7 @@
     <button id="tahlo" aria-label="Zobrazit víc"></button>
     <div id="nahore">
       <div id="cilIkona"></div>
-      <div id="cilText"><div id="cilNazev">Načítám…</div><div id="cilKde"></div><div id="potom"></div></div>
+      <div id="cilText"><div id="radekNazev"><div id="cilNazev">Načítám…</div><div id="potom" role="img"></div></div><div id="cilKde"></div></div>
       <div id="sipka"></div>
     </div>
     <div id="postup"><i></i></div>
@@ -1097,12 +1097,11 @@ function kresli(){
   })});
   dalsiZastavky();potichu=true;stavCile();potichu=false;posliAplikaci();
 }
-// krátké jméno do okénka a do řádku s další zastávkou
+// krátké jméno do okénka
 function kratce(b){return nazev(b).replace(/^Led: /,'').replace(/^Mega energie/,'Mega');}
 function potomBude(){                                   // co přijde po zastávce, ke které se právě jde
   var b=BODY[S.poradi[1]],x=$('potom');if(!b){x.textContent='';return;}
-  var u=TRASA.useky[0],d=S.auto||!u?null:u.m;
-  x.innerHTML='pak '+ikonaHTML(b,'')+'<span></span>';x.lastChild.textContent=kratce(b)+(d===null?'':d<5?' · na stejném místě':' · '+metry(d));
+  x.innerHTML='<svg viewBox="0 0 16 12"><path d="M1 6h13M9.5 1.5 14 6l-4.5 4.5"/></svg>'+ikonaHTML(b,'');x.setAttribute('aria-label','pak '+nazev(b));
 }
 function dalsiZastavky(){
   potomBude();
