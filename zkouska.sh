@@ -20,7 +20,7 @@ dojdi 49.2111 16.60899
 A=$(ozn); echo "$A"; echo "$A" | grep -Eq "title=.*[0-9] (m|km)"; zkus "schovaná aplikace ukazuje vzdálenost" $?
 dojdi 49.2098 16.60899
 C=$(ozn); echo "$C"; [ "$(echo "$A" | head -1)" != "$(echo "$C" | head -1)" ]; zkus "vzdálenost se na pozadí mění" $?
-# plovoucí okénko: malé daleko, velké s Hotovo v dosahu
+# plovoucí okénko: samo je pořád malé, zvětší se až klepnutím a pak má Hotovo
 ram(){ adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceOkenko}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1 | tr -c '0-9\n' ' '; }
 set -- $(ram); M=$((${4:-0}-${2:-0})); echo "okénko daleko: $*"; [ "$M" -gt 50 ]; zkus "přes plochu je malé okénko" $?
 adb exec-out screencap -p > snimky/5-okenko-male.png
@@ -30,11 +30,15 @@ adb shell input swipe $SX $SY $SX $SY 900; sleep 2; [ -n "$(ram)" ]; zkus "podr�
 adb shell input swipe $SX $SY $((SX+400)) $((SY+700)) 1200; sleep 1; set -- $(ram); echo "okénko po přetažení: $*"
 [ "${1:-0}" -gt $((X+300)) ] && [ "${2:-0}" -gt $((Y+550)) ]; zkus "okénko jde přesunout prstem" $?
 adb exec-out screencap -p > snimky/8-okenko-presunute.png
-dojdi 49.20918 16.60899; set -- $(ram); V=$((${4:-0}-${2:-0})); echo "okénko v dosahu: $*"; [ "$V" -gt $((M*3/2)) ]; zkus "v dosahu se okénko zvětší" $?
+dojdi 49.20918 16.60899; set -- $(ram); V=$((${4:-0}-${2:-0})); echo "okénko v dosahu: $*"; [ "$V" -le $((M+12)) ] && [ "$V" -gt 50 ]; zkus "v dosahu se okénko samo nezvětší" $?
+adb exec-out screencap -p > snimky/6a-okenko-dosah.png
+adb shell input tap $((($1+$3)/2)) $(($2+40)); sleep 1; set -- $(ram); V=$((${4:-0}-${2:-0})); echo "okénko po klepnutí: $*"; [ "$V" -gt $((M*3/2)) ]; zkus "klepnutím se okénko zvětší" $?
 adb exec-out screencap -p > snimky/6-okenko-velke.png
 adb shell input tap $((($1+$3)/2)) $(($4-70)); sleep 3; ozn | grep -q "subText=.*1 / "; zkus "Hotovo v okénku odškrtne zastávku" $?
 adb exec-out screencap -p > snimky/7-okenko-dalsi.png
-dojdi 49.2098 16.60899 >/dev/null; set -- $(ram); [ $((${4:-0}-${2:-0})) -lt "$V" ]; zkus "cestou k další se zase zmenší" $?
+set -- $(ram); [ $((${4:-0}-${2:-0})) -le $((M+12)) ]; zkus "po Hotovo se okénko zase zmenší" $?
+adb shell input tap $((($1+$3)/2)) $(($2+40)); sleep 11; set -- $(ram); [ $((${4:-0}-${2:-0})) -le $((M+12)) ] && [ $# = 4 ]; zkus "nepoužité velké okénko se samo zmenší" $?
+dojdi 49.2098 16.60899 >/dev/null
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > snimky/2-oznameni.png
 klepni(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; local b; b=$(adb shell cat /sdcard/u.xml | grep -oiE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9' ' '); set -- $b; [ $# = 4 ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }

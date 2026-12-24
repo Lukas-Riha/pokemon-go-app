@@ -2,7 +2,9 @@ package cz.brno.navigace;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -14,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -23,8 +26,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /** Okno s mapou. Mapa sama je stránka navigace; aplikace k ní přidává oznámení na pozadí. */
 public class Mapa extends Activity {
@@ -33,13 +39,23 @@ public class Mapa extends Activity {
     static final String ADRESA = "https://" + WEB + CESTA + "navigace/#dnes";
     static volatile boolean vidno;
     private WebView web;
+    private String adresa = ADRESA;         // rozdělaná trasa, kdyby se mapa musela načíst znovu
     private boolean nenacteno;             // stránka nešla stáhnout, zkouší se znovu
     private volatile boolean nase;          // most do aplikace smí používat jen naše stránka
 
     @Override protected void onCreate(Bundle stav) {
         super.onCreate(stav);
+        if (stav != null) adresa = stav.getString("adresa", ADRESA);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.HARDWARE.contains("ranchu")) WebView.setWebContentsDebuggingEnabled(true);   // jen v emulátoru, kvůli zkoušce
+        novaMapa();
+        List<String> chci = new ArrayList<>();
+        if (!smiPolohu()) { chci.add(Manifest.permission.ACCESS_FINE_LOCATION); chci.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) chci.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (chci.isEmpty()) spust(); else requestPermissions(chci.toArray(new String[0]), 1);
+    }
+
+    private void novaMapa() {
         web = new WebView(this);
         web.setBackgroundColor(0xff12161c);
         WebSettings n = web.getSettings();
@@ -61,6 +77,16 @@ public class Mapa extends Activity {
                 if (!r.isForMainFrame() || !jeNase(r.getUrl())) return;
                 nenacteno = true; v.postDelayed(Mapa.this::znovu, 4000);
             }
+            /** Když telefonu dojde paměť (třeba při startu hry), smí ukončit vykreslování mapy. Bez tohohle by se zavřela celá aplikace. */
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                if (v != web) return true;
+                String u = v.getUrl(); if (u != null && jeNase(Uri.parse(u))) adresa = u;
+                nase = false; web = null;
+                ((ViewGroup) v.getParent()).removeView(v); v.destroy();
+                novaMapa(); nenacteno = true;
+                if (vidno) web.postDelayed(Mapa.this::znovu, 700); else web.onPause();
+                return true;
+            }
             @Override public void onPageStarted(WebView v, String url, Bitmap b) { nase = jeNase(Uri.parse(url)); }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -70,17 +96,12 @@ public class Mapa extends Activity {
         });
         web.addJavascriptInterface(new Most(), "NavigaceApp");
         setContentView(web);
-
-        List<String> chci = new ArrayList<>();
-        if (!smiPolohu()) { chci.add(Manifest.permission.ACCESS_FINE_LOCATION); chci.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) chci.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (chci.isEmpty()) spust(); else requestPermissions(chci.toArray(new String[0]), 1);
     }
 
     @Override public void onRequestPermissionsResult(int kod, String[] co, int[] jak) { if (web.getUrl() == null) spust(); }
 
     private void spust() {
-        web.loadUrl(ADRESA);
+        web.loadUrl(adresa);
         SharedPreferences p = Pruvodce.pamet(this);
         if (Settings.canDrawOverlays(this) || p.getBoolean("ptal", false)) return;
         p.edit().putBoolean("ptal", true).apply();
@@ -109,7 +130,7 @@ public class Mapa extends Activity {
     }
 
     /** Bez signálu při spuštění: jakmile internet naskočí, mapa se načte sama. */
-    private void znovu() { if (nenacteno && vidno && !isDestroyed()) { nenacteno = false; web.loadUrl(ADRESA); } }
+    private void znovu() { if (nenacteno && vidno && !isDestroyed()) { nenacteno = false; web.loadUrl(adresa); } }
 
     private void pruvodce() { if (vidno && smiPolohu()) Pruvodce.spust(this); }
 
@@ -124,9 +145,14 @@ public class Mapa extends Activity {
         web.onPause();
     }
 
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        String u = web.getUrl(); b.putString("adresa", u != null && jeNase(Uri.parse(u)) ? u : adresa);
+    }
+
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
+    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else if (!isInMultiWindowMode()) moveTaskToBack(true); }   // na půl obrazovky by tím navigace zmizela
 
     /** Tohle vidí stránka jako window.NavigaceApp. */
     private class Most {
@@ -136,6 +162,18 @@ public class Mapa extends Activity {
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
         @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }
+        /** Kdy a proč se aplikace naposledy zavřela, aniž by to někdo chtěl; prázdné = nic takového. */
+        @JavascriptInterface public String vypnuti() {
+            if (!nase || Build.VERSION.SDK_INT < 30) return "";
+            for (ApplicationExitInfo i : getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(getPackageName(), 0, 12)) {
+                if (!getPackageName().equals(i.getProcessName())) continue;
+                int d = i.getReason();
+                String proc = d == ApplicationExitInfo.REASON_LOW_MEMORY ? "telefonu došla paměť" : d == ApplicationExitInfo.REASON_CRASH || d == ApplicationExitInfo.REASON_CRASH_NATIVE ? "chyba v aplikaci"
+                    : d == ApplicationExitInfo.REASON_ANR ? "aplikace přestala odpovídat" : d == ApplicationExitInfo.REASON_SIGNALED || d == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ? "ukončil ji telefon" : null;
+                if (proc != null) return new SimpleDateFormat("d. M. H:mm", Locale.ROOT).format(new Date(i.getTimestamp())) + ", " + proc;
+            }
+            return "";
+        }
         @JavascriptInterface public void okenko(boolean ano) {
             if (!nase) return;
             pamet().edit().putBoolean("okenko", ano).apply();

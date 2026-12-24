@@ -9,6 +9,7 @@ stav(){ echo "    proces: $(adb shell pidof $B)"; adb shell dumpsys activity ser
 cekej(){ for q in $(seq "$2"); do "$1" && return 0; sleep 1; done; return 1; }
 je(){ [ -n "$(ram)" ]; }; neni(){ [ -z "$(ram)" ]; }
 klepni(){ sleep 1; set -- $(ram); [ $# = 4 ] && adb shell input tap $((($1+$3)/2)) $(($2+40)); }
+otevri(){ klepni; klepni; }   # první klepnutí okénko zvětší, druhé otevře mapu
 adb install -r out/navigace.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
 adb shell appops set $B SYSTEM_ALERT_WINDOW allow
@@ -19,7 +20,7 @@ adb exec-out screencap -p > snimky/n0.png; P=$(adb shell pidof $B)
 for k in 1 2 3 4 5 6 7 8 9 10; do
   adb shell input keyevent HOME; cekej je 12; zkus "schování č. $k: okénko je vidět" $?
   adb exec-out screencap -p > snimky/n$k-schovano.png
-  klepni; cekej nahore 10; zkus "klepnutí na okénko č. $k otevře mapu" $?
+  otevri; cekej nahore 10; zkus "druhé klepnutí na okénko č. $k otevře mapu" $?
   cekej neni 8; zkus "a okénko zmizí" $?
   sleep $((k%4+1))
 done

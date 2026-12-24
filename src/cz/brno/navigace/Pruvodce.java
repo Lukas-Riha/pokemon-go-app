@@ -31,6 +31,8 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -47,8 +49,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private long casOznameni;
     private boolean posloucham, vPopredi;
     private Okenko okenko;
-    private Bitmap obrazek;
-    private String ciObrazek = "";
+    private final Map<String, Bitmap> obrazky = new HashMap<>();
 
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
     static boolean maTrasu(Context c) {
@@ -220,9 +221,22 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         JSONObject s = dalsi();
         if (okenko == null || s == null || Mapa.vidno || !getSystemService(PowerManager.class).isInteractive()) return;
         spocti(s);
-        String k = s.optString("obr");
-        if (!k.equals(ciObrazek) || obrazek == null) { ciObrazek = k; File f = soubor(this, k); obrazek = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; }
-        okenko.nastav(obrazek, s.optString("nazev"), metry, uhel, vDosahu);
+        Okenko.Udaje u = new Okenko.Udaje();
+        u.obr = obrazek(s); u.nazev = s.optString("nazev"); u.kratce = s.optString("kratce", u.nazev); u.metry = metry; u.uhel = uhel; u.blizko = vDosahu;
+        int h = trasa.optInt("hotovo"), c = trasa.optInt("celkem");
+        u.postup = "hotovo " + h + " z " + c + "  ·  klepni pro mapu";
+        JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);
+        if (pak != null) {
+            int m = pak.optInt("m", -1); String kus = m < 0 ? "" : m < 5 ? "  ·  na místě" : "  ·  " + delka(m);
+            u.obrPotom = obrazek(pak); u.potom = pak.optString("nazev") + kus; u.potomKratce = pak.optString("kratce", pak.optString("nazev")) + kus;
+        }
+        okenko.nastav(u);
+    }
+
+    private Bitmap obrazek(JSONObject s) {
+        String k = s.optString("obr"); Bitmap b = obrazky.get(k);
+        if (b == null) { File f = soubor(this, k); if (f.exists()) b = BitmapFactory.decodeFile(f.getPath()); if (b != null) obrazky.put(k, b); }
+        return b;
     }
 
     private void spocti(JSONObject s) {

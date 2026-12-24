@@ -11,7 +11,8 @@
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <application android:label="Navigace" android:icon="@mipmap/ikona" android:theme="@style/Vzhled" android:allowBackup="false">
     <activity android:name=".Mapa" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait"
-      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
+      android:resizeableActivity="true"
+      android:configChanges="layoutDirection|navigation|touchscreen|colorMode|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <service android:name=".Pruvodce" android:exported="false" android:foregroundServiceType="location"/>
