@@ -7,9 +7,14 @@ const t = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(x => x
 const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => w.onopen = r);
 let n = 0; const dej = (method, params) => new Promise(r => { const id = ++n; w.addEventListener("message", e => { const d = JSON.parse(e.data); if (d.id === id) r(d.result); }); w.send(JSON.stringify({ id, method, params })); });
 const js = async x => (await dej("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true })).result.value;
-for (let i = 0; i < 6; i++) {
-  console.log(await js(`(async()=>{const m=window.__mapa;let k=0;const f=()=>k++;m.on("render",f);const t0=performance.now();m.triggerRepaint();await new Promise(r=>setTimeout(r,3000));m.off("render",f);
-    const c=m.getCanvas(),g=c.getContext("webgl2");return JSON.stringify({ua:navigator.userAgent.match(/Chrome.[0-9]+/)[0],gpu:g.getParameter(g.VERSION),chyba:g.getError(),ztraceny:g.isContextLost(),styl:m.isStyleLoaded(),dlazdice:m.areTilesLoaded(),vrstev:m.getStyle().layers.length,kreslil:k,
-      platno:[c.width,c.height,c.clientWidth,c.clientHeight],stred:m.getCenter(),zoom:m.getZoom(),sklon:m.getPitch(),tri:window.__tri(),stroje:document.visibilityState})})()`));
-}
+import { writeFileSync } from "node:fs";
+const r = JSON.parse(await js(`(async()=>{const m=window.__mapa,c=m.getCanvas(),g=c.getContext("webgl2");
+  const obr=await new Promise(r=>{m.once("render",()=>{const x=new Uint8Array(4*9),v=[];for(let i=1;i<10;i++){const q=new Uint8Array(4);g.readPixels(c.width/2,Math.round(c.height*i/10),1,1,g.RGBA,g.UNSIGNED_BYTE,q);v.push([...q].join())}r([v,c.toDataURL("image/jpeg",.7)])});m.triggerRepaint();});
+  [[true,"red",0],[false,"blue",1]].forEach(([aa,b,k])=>{const x=document.createElement("canvas");x.width=x.height=120;x.className="zkouska";x.style.cssText="position:fixed;z-index:9999;top:150px;left:"+(20+k*140)+"px;width:120px;height:120px;border:3px solid black";document.body.appendChild(x);
+    const q=x.getContext("webgl2",{antialias:aa,preserveDrawingBuffer:true});q.clearColor(k?0:1,0,k,1);q.clear(q.COLOR_BUFFER_BIT);});
+  return JSON.stringify({body:obr[0],obr:obr[1],stav:{dlazdice:m.areTilesLoaded(),vrstev:m.getStyle().layers.length,tri:window.__tri()}});})()`));
+console.log("plátno mapy:", r.body.join(" | ")); console.log(JSON.stringify(r.stav));
+writeFileSync("snimky/0-platno.jpg", Buffer.from(r.obr.split(",")[1], "base64"));
+await new Promise(r => setTimeout(r, 2500)); sh("adb exec-out screencap -p > snimky/0-ctverce.png");
+await js(`document.querySelectorAll(".zkouska").forEach(x=>x.remove())`);
 w.close();
