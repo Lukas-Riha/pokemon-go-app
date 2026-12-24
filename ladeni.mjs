@@ -1,4 +1,4 @@
-// Nahlédne do mapy v běžící aplikaci: co je načtené a jestli se opravdu kreslí.
+// Nahlédne do mapy v běžící aplikaci a ověří, že se kreslí po celém plátně.
 import { execSync } from "node:child_process";
 const sh = c => execSync(c).toString();
 const s = sh("adb shell cat /proc/net/unix").match(/webview_devtools_remote_\d+/)[0];
@@ -10,11 +10,8 @@ const js = async x => (await dej("Runtime.evaluate", { expression: x, awaitPromi
 import { writeFileSync } from "node:fs";
 const r = JSON.parse(await js(`(async()=>{const m=window.__mapa,c=m.getCanvas(),g=c.getContext("webgl2");
   const obr=await new Promise(r=>{m.once("render",()=>{const x=new Uint8Array(4*9),v=[];for(let i=1;i<10;i++){const q=new Uint8Array(4);g.readPixels(c.width/2,Math.round(c.height*i/10),1,1,g.RGBA,g.UNSIGNED_BYTE,q);v.push([...q].join())}r([v,c.toDataURL("image/jpeg",.7)])});m.triggerRepaint();});
-  [[true,"red",0],[false,"blue",1]].forEach(([aa,b,k])=>{const x=document.createElement("canvas");x.width=x.height=120;x.className="zkouska";x.style.cssText="position:fixed;z-index:9999;top:150px;left:"+(20+k*140)+"px;width:120px;height:120px;border:3px solid black";document.body.appendChild(x);
-    const q=x.getContext("webgl2",{antialias:aa,preserveDrawingBuffer:true});q.clearColor(k?0:1,0,k,1);q.clear(q.COLOR_BUFFER_BIT);});
   return JSON.stringify({body:obr[0],obr:obr[1],stav:{dlazdice:m.areTilesLoaded(),vrstev:m.getStyle().layers.length,tri:window.__tri()}});})()`));
 console.log("plátno mapy:", r.body.join(" | ")); console.log(JSON.stringify(r.stav));
 writeFileSync("snimky/0-platno.jpg", Buffer.from(r.obr.split(",")[1], "base64"));
-await new Promise(r => setTimeout(r, 2500)); sh("adb exec-out screencap -p > snimky/0-ctverce.png");
-await js(`document.querySelectorAll(".zkouska").forEach(x=>x.remove())`);
 w.close();
+process.exit(r.body.every(b => b.endsWith(",255")) ? 0 : 1);
