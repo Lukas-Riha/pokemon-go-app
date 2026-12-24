@@ -4,6 +4,9 @@ set -uo pipefail
 mkdir -p snimky; B=cz.brno.navigace; CHYB=0
 zkus(){ if [ "$2" = 0 ]; then echo "OK   $1"; else echo "FAIL $1"; CHYB=1; fi; }
 gps(){ adb emu geo fix "$2" "$1" >/dev/null; sleep "${3:-3}"; }
+# co si o poloze myslí samotný Android: když se nehne ani on, vázne GPS emulátoru, ne aplikace
+system(){ echo "--- systém po posunu na $1:"; adb shell dumpsys location | tr -d '\r' | grep -E "last location=|last coarse|HIGH_ACCURACY|cz.brno" | cut -c1-170 | head -12; }
+dojdi(){ for k in 1 2 3 4 5 6 7 8; do gps "$1" "$2" 3; adb shell dumpsys location | grep "last location=" | grep -q "gps $1" && break; done; gps "$1" "$2" 4; system "$1"; }
 ozn(){ adb shell dumpsys notification --noredact | tr -d '\r' | grep -A60 "pkg=$B" | grep -E "android.(title|text|subText)=" | head -3; }
 adb install -r out/navigace.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
@@ -12,9 +15,9 @@ adb shell am start -W -n $B/.Mapa
 for i in 1 2 3 4 5 6 7 8; do gps 49.20918 16.60899 6; done
 node ladeni.mjs; zkus "mapa je vidět po celém okně" $?; adb exec-out screencap -p > snimky/1-mapa.png
 adb shell input keyevent HOME; sleep 3
-gps 49.21100 16.60899; gps 49.21105 16.60899; gps 49.21110 16.60899 4
+dojdi 49.2111 16.60899
 A=$(ozn); echo "$A"; echo "$A" | grep -Eq "title=.*[0-9] (m|km)"; zkus "schovaná aplikace ukazuje vzdálenost" $?
-gps 49.21000 16.60899; gps 49.20990 16.60899; gps 49.20985 16.60899 4
+dojdi 49.2098 16.60899
 C=$(ozn); echo "$C"; [ "$(echo "$A" | head -1)" != "$(echo "$C" | head -1)" ]; zkus "vzdálenost se na pozadí mění" $?
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > snimky/2-oznameni.png
