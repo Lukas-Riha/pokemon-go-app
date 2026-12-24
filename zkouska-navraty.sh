@@ -23,9 +23,13 @@ for k in 1 2 3 4 5 6 7 8 9 10; do
   cekej neni 8; zkus "a okénko zmizí" $?
   sleep $((k%4+1))
 done
-adb shell input keyevent HOME; cekej je 12; zkus "okénko před otevřením z posledních aplikací" $?
-adb shell input keyevent APP_SWITCH; sleep 3; adb exec-out screencap -p > snimky/n5-posledni.png; adb shell input tap 540 1100; cekej nahore 10; zkus "mapa jde otevřít z posledních aplikací" $?
-adb exec-out screencap -p > snimky/n6-otevreno.png; sleep 3
+for k in 1 2 3; do
+  adb shell input keyevent HOME; cekej je 12; zkus "okénko před otevřením z posledních aplikací č. $k" $?
+  adb shell input keyevent APP_SWITCH; sleep 3; nahore; [ $? != 0 ]; zkus "poslední aplikace jsou otevřené" $?
+  adb shell input tap 540 1100; cekej nahore 10 && cekej neni 8; zkus "mapa jde otevřít z posledních aplikací č. $k" $?
+  sleep 3; nahore; zkus "a zůstane otevřená" $?
+done
+adb exec-out screencap -p > snimky/posledni-otevreno.png
 # rychlé střídání: schovat a hned zpátky
 for k in 1 2 3; do adb shell input keyevent HOME; adb shell am start -n $B/.Mapa >/dev/null; done; sleep 3; nahore; zkus "rychlé střídání aplikaci neshodí" $?
 adb shell input keyevent BACK; cekej je 12; zkus "tlačítko zpět mapu jen schová" $?
