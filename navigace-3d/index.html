@@ -8,123 +8,8 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace 3D</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<style>
-  :root{--plocha:#12161c;--plocha2:#1d232c;--cara:#2e3743;--text:#f4f7fa;--tlum:#a3afbd;--zelena:#22c55e;--karta:190px}
-  html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:var(--plocha);color:var(--text);overscroll-behavior:none;overflow:hidden}
-  button,input{font:inherit;color:inherit}
-  button{background:var(--plocha2);border:1px solid var(--cara);border-radius:14px;padding:11px 13px;cursor:pointer;touch-action:manipulation}
-  button:active{filter:brightness(1.25)}
-  button:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
-  button.on{background:#14532d;border-color:var(--zelena)}
-  svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  #obal{position:fixed;inset:0}
-  #mapa{position:absolute;inset:0;background:#efe9df}
-  #mapa.tmava{background:#141b25}
-  .maplibregl-ctrl-bottom-left{bottom:calc(var(--karta) + 2px)}
-  .plovouci{position:absolute;z-index:5;box-shadow:0 3px 12px rgba(0,0,0,.3)}
-  #bTrasy{left:12px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;background:var(--plocha)}
-  #pravo{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:10px}
-  #pravo button{width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%;box-shadow:0 3px 12px rgba(0,0,0,.3);background:var(--plocha);font-weight:700;font-size:14px}
-  #pravo button.on{background:#14532d}
-  #karta{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--plocha);border-radius:24px 24px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);padding:0 14px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;max-width:560px;margin:0 auto}
-  #tahlo{display:block;width:100%;height:24px;padding:0;border:0;background:none;touch-action:none;border-radius:0}
-  #tahlo::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#4b5665;margin:0 auto}
-  #nahore{display:flex;gap:12px;align-items:center;height:74px;touch-action:none}
-  #cilIkona{width:56px;height:56px;flex:none;display:grid;place-items:center}
-  #cilText{flex:1;min-width:0}
-  #cilNazev{font-size:14px;color:var(--tlum);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #cilKde{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
-  #cilKde b{font-size:32px;line-height:1.15;font-variant-numeric:tabular-nums}
-  #cilKde span{font-size:14px;color:var(--tlum);overflow:hidden;text-overflow:ellipsis}
-  #sipka{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--plocha2);font-size:30px;line-height:1}
-  #sipka:empty{visibility:hidden}
-  #sipka svg{width:30px;height:30px;fill:#4ade80;stroke:none}
-  #postup{height:5px;border-radius:3px;background:var(--plocha2);margin:4px 0 6px;overflow:hidden}
-  #postup i{display:block;height:100%;width:0;background:var(--zelena);border-radius:3px;transition:width .3s}
-  #souhrn{display:flex;justify-content:space-between;font-size:13px;color:var(--tlum);font-variant-numeric:tabular-nums;min-height:18px}
-  #akce{display:grid;grid-template-columns:58px 1fr 58px;gap:10px;margin-top:9px}
-  #akce button{height:58px;padding:0;display:grid;place-items:center;border-radius:18px}
-  #akce #hotovo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;background:#14532d;border-color:#15803d}
-  #hotovo.blizko{background:var(--zelena)!important;color:#04210f}
-  #hotovo:disabled{opacity:.4}
-  #vic{display:none;padding-top:12px}
-  #karta.vic #vic{display:block}
-  #volby{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  #volby button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;padding:11px 2px;white-space:nowrap}
-  #postavy{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #postavy button{display:grid;justify-items:center;gap:6px;font-size:15px}
-  #postavy b{font-size:40px;line-height:1.2;font-weight:400}
-  #dalsi{list-style:none;margin:10px 0 0;padding:0}
-  #dalsi li{border-top:1px solid var(--cara)}
-  #dalsi button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:7px 2px;text-align:left;font-size:15px;border-radius:0}
-  #dalsi small{margin-left:auto;color:var(--tlum);font-size:13px}
-  body.autem #cilIkona,body.autem #cilNazev{display:none}
-  body.autem #sipka{order:-1;width:74px;height:74px;font-size:52px}
-  body.autem #cilKde{display:block}
-  body.autem #cilKde b{display:block;font-size:50px;line-height:1}
-  body.autem #cilKde span{display:block}
-  body.vybira #karta,body.vybira #pravo,body.vybira #bTrasy{visibility:hidden}
-  .bod{display:grid;place-items:center;position:relative;border-radius:50%;box-sizing:border-box;background:#fff;border:3px solid #64748b}
-  .bod{width:52px;height:52px;font-size:24px}
-  .bod img{width:40px;height:40px;object-fit:contain}
-  .bod-m{border-color:#c81e3a}.bod-i{border-color:#0284c7}.bod-t{background:#f97316;border-color:#fff}.bod-c{background:#facc15;border-color:#111;color:#111}.bod-c.sp{background:#fff}
-  .bod i{position:absolute;right:-7px;bottom:-5px;background:#111;color:#fff;font:700 12px/1 system-ui;padding:4px 5px;border-radius:9px}
-  .maly .bod{width:36px;height:36px;font-size:17px;border-width:2px;flex:none}.maly .bod img{width:28px;height:28px}.maly .bod i{display:none}
-  .ja{width:44px;height:44px;display:grid;place-items:center}
-  .ja svg{width:44px;height:44px;fill:#2563eb;stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
-  .ja .tecka{display:none;width:20px;height:20px;border-radius:50%;background:#2563eb;border:4px solid #fff;box-shadow:0 0 0 9px rgba(37,99,235,.25)}
-  .ja.bezsmeru svg{display:none}.ja.bezsmeru .tecka{display:block}
-  .okno{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
-  .okno.otevrene{display:flex}
-  .okno>div{background:var(--plocha);width:100%;max-width:560px;max-height:85%;display:flex;flex-direction:column;border-radius:24px 24px 0 0;padding:16px 14px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto}
-  .okno h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .okno h2 button{font-size:14px;font-weight:500;padding:8px 12px}
-  #oBod h2>span{display:flex;align-items:center;gap:14px;min-width:0}
-  #oBod h2 small{display:block;font-weight:400;font-size:13px;color:var(--tlum)}
-  #bodAkce{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #bodAkce button{min-height:52px;font-size:15px}
-  #seznam{overflow:auto;margin:0;padding:0;list-style:none}
-  #seznam li{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--cara);background:var(--plocha)}
-  #seznam li.tazeny{background:#263143}
-  #seznam .uchop{touch-action:none;padding:10px;cursor:grab;color:var(--tlum);user-select:none}
-  #seznam .jm{flex:1;min-width:0;font-size:14px;cursor:pointer}
-  #seznam small{display:block;color:var(--tlum)}
-  #seznam button{padding:8px 9px;font-size:13px;border-radius:10px}
-  #seznam button:disabled{opacity:.3;cursor:default}
-  input[type=text],input[type=number]{background:#0b0e12;border:1px solid var(--cara);border-radius:12px;padding:12px;width:100%;box-sizing:border-box;font-size:16px}
-  .radek{display:flex;gap:8px;margin-top:8px;align-items:center;flex:none}
-  .radek>button{flex:1;min-height:48px}
-  #oVlozit>div{max-height:100%}
-  #oVlozit>div>*{flex:none}
-  #obalJmena{position:relative}
-  #navrhy{position:absolute;left:0;right:0;top:100%;z-index:5;overflow:auto;max-height:250px;background:var(--plocha2);border-radius:0 0 12px 12px;box-shadow:0 10px 18px rgba(0,0,0,.7)}
-  #navrhy:empty{display:none}
-  #navrhy button{display:flex;align-items:center;gap:8px;width:100%;margin-top:4px;padding:4px 10px;text-align:left}
-  #navrhy img{width:34px;height:34px;object-fit:contain}
-  #znacky{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
-  #znacky label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 0;min-width:0;border:2px solid var(--b);border-radius:12px;font-size:14px}
-  #znacky input{accent-color:var(--b);width:18px;height:18px;margin:0}
-  #vyber{position:absolute;inset:0;z-index:20;pointer-events:none;display:none}
-  #vyber.otevrene{display:block}
-  #vyber .pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:44px;line-height:1;filter:drop-shadow(0 2px 3px #000)}
-  #vyber .lista{position:absolute;left:12px;right:12px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:10px;pointer-events:auto}
-  #vyber .lista button{flex:1;min-height:54px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-  .napoveda{font-size:13px;color:var(--tlum);margin-bottom:4px}
-  #trasy{overflow:auto;margin:0;padding:0;list-style:none}
-  #trasy li{display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--cara)}
-  #trasy .jm{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
-  #trasy small{display:block;color:var(--tlum);font-size:12px}
-  #trasy li.ted .jm{color:#4ade80;font-weight:700}
-  #trasy button{padding:9px 11px;font-size:13px}
-  #cloud{font-size:13px;color:var(--tlum);margin-bottom:6px}
-  #cloud a{color:#93c5fd}
-  .okno.domu{background:var(--plocha)}
-  .okno.domu>div{height:100%;max-height:100%;border-radius:0;padding-top:max(16px,env(safe-area-inset-top))}
-  .okno.domu [data-zavri]{display:none}
-  #chyba{color:#fca5a5;font-size:14px;min-height:18px;margin-top:6px}
-  #hlaska{position:fixed;left:14px;right:14px;bottom:calc(var(--karta) + 14px);z-index:2100;max-width:532px;margin:0 auto;background:#0b0e12;border:1px solid var(--cara);border-radius:14px;padding:12px;text-align:center;font-size:15px;display:none}
-  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="navigace-3d.css?v=5b91e703">
+<link rel="manifest" href="navigace-3d.webmanifest?v=c5c0d391">
 </head>
 <body>
 <div id="obal">
@@ -155,16 +40,24 @@
         <button id="bSeznam"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Celé pořadí</button>
         <button id="bRezim"></button>
         <button id="bMapa"></button>
-        <button id="bPostava"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>Postava</button>
+        <button id="bPostava"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>Nastavení</button>
       </div>
       <ul id="dalsi"></ul>
     </div>
   </div>
 </div>
 <div class="okno" id="oPostava"><div>
-  <h2>Kdo půjde po mapě <button data-zavri>Zavřít</button></h2>
-  <div id="postavy"></div>
+  <h2>Nastavení <button data-zavri>Zavřít</button></h2>
+  <h3>Kdo půjde po mapě</h3><div id="postavy"></div>
+  <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
+  <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
+  <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
 </div></div>
+<div class="okno" id="oOslava"><div>
+  <h2>Trasa je celá! <button data-zavri>Zavřít</button></h2>
+  <div id="oslavaCisla"></div><div id="oslavaDruhy"></div>
+</div></div>
+<canvas id="slava"></canvas>
 <div class="okno" id="oBod"><div>
   <h2><span><span id="bodIkona"></span><span><span id="bodNazev"></span><small id="bodKde"></small></span></span><button data-zavri>Zavřít</button></h2>
   <div id="bodAkce"></div>
@@ -219,6 +112,7 @@
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="https://unpkg.com/three@0.159.0/build/three.min.js" integrity="sha256-exxddbKNneFQQuKzdPg1ZtjHFGaXr4/etFWLD7UopYU=" crossorigin=""></script>
+<script src="navigace-3d-vzhled.js?v=df8c6d09"></script>
 <script src="../navigace/navigace-data.js?v=ba04e9b5"></script>
 <script src="../navigace/navigace-jmena.js?v=48b72eaf"></script>
 <script>
@@ -264,7 +158,7 @@ var PUVODNI={};DEN.body.concat(DEN.mimo).forEach(function(b){PUVODNI[b.id]=b.ll;
 function uplatniPosuny(){S.posun=S.posun||{};DEN.body.concat(DEN.mimo).forEach(function(b){b.ll=S.posun[b.id]||PUVODNI[b.id];});}
 var cekaNovaTrasa=false;
 if(S.verze!==DEN.verze){
-  if(!S.hotove.length&&!S.historie.length){var st=S;S=vychozi();S.tmava=st.tmava;S.auto=st.auto;}else cekaNovaTrasa=true;
+  if(!S.hotove.length&&!S.historie.length){var st=S;ohlaseno=null;S=vychozi();S.tmava=st.tmava;S.auto=st.auto;}else cekaNovaTrasa=true;
 }
 uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});
 function uloz(){try{localStorage.setItem(KLIC,JSON.stringify(S));}catch(e){hlaska('Stav se nepodařilo uložit');}}
@@ -512,9 +406,10 @@ function tlacitkoKompas(){$('bKompas').classList.toggle('on',!S.sever);}
 function tlacitko3d(){$('b3d').classList.toggle('on',!S.plocha);$('b3d').textContent=S.plocha?'2D':'3D';}
 
 /* ---------- ušlé kilometry a stopa ---------- */
-function ujdi(p,presnost){
-  var ted=Date.now(),x=S.stopa;
+function ujdi(p,presnost,kdy){
+  var ted=kdy||Date.now(),x=S.stopa;
   if(presnost>40)return;
+  if(!S.zacatek)S.zacatek=ted;
   if(!x||ted-x[2]>20*60000){S.stopa=[p[0],p[1],ted];stopni(p,true);uloz();return;}
   var d=m([x[0],x[1]],p),v=d/Math.max(1,(ted-x[2])/1000);
   if(d<10)return;
@@ -532,6 +427,24 @@ function stopni(p,novy){                               // kudy jsi už šel, ať
 }
 function km(x){return (x/1000).toFixed(1).replace('.',',');}
 
+/* ---------- nastavení zařízení ---------- */
+var NAST=nacti('navigace_3d_nast',{});
+function nast(k,v){if(arguments.length>1){NAST[k]=v;try{localStorage.setItem('navigace_3d_nast',JSON.stringify(NAST));}catch(e){}}return NAST[k];}
+
+/* ---------- světlo podle slunce ---------- */
+function slunceV(kdy,ll){                              // výška a azimut slunce ve stupních
+  var r=Math.PI/180,d=kdy/864e5-10957.5,M=(357.5291+.98560028*d)*r,L=M+(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)+102.9372+180)*r;
+  var dek=Math.asin(Math.sin(L)*Math.sin(23.4397*r)),ra=Math.atan2(Math.sin(L)*Math.cos(23.4397*r),Math.cos(L)),H=(280.16+360.9856235*d)*r+ll[1]*r-ra,f=ll[0]*r;
+  return {vyska:Math.asin(Math.sin(f)*Math.sin(dek)+Math.cos(f)*Math.cos(dek)*Math.cos(H))/r,azimut:(Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(f)-Math.tan(dek)*Math.cos(f))/r+180+360)%360};
+}
+function fazeDne(kdy){var v=slunceV(kdy,poloha||[49.2,16.6]).vyska;return v>7?'den':v>-4?'zlata':'noc';}
+function chtenaFaze(){var s=nast('svetlo')||'auto';return s==='auto'?fazeDne(Date.now()):s;}
+var faze='den';
+function hlidejSvetlo(){if(chtenaFaze()!==faze){podklad();if(tri)mapa.triggerRepaint();}}
+setInterval(hlidejSvetlo,60000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')hlidejSvetlo();});
+window.__svetlo=function(kdy){return kdy?fazeDne(kdy):faze;};
+
 /* ---------- mapa ---------- */
 var STRED=BODY[S.poradi[0]]?BODY[S.poradi[0]].ll:[49.1997,16.6077],mapa,vybiram=false;
 var ja=null,poloha=null,sleduj=true;
@@ -548,26 +461,21 @@ function sbalPopisek(){var a=document.querySelector('.maplibregl-ctrl-attrib');i
 ['touchstart','touchend','touchcancel'].forEach(function(t){$('mapa').addEventListener(t,function(e){prstu=e.touches.length;},{passive:true});});
 $('mapa').addEventListener('wheel',function(){kolecko=Date.now();},{passive:true});
 
-var DEN_BARVY={background:'#f1ece3',water:'#86caf0',park:'#b5e298','landcover-wood':'#9bd184','landcover-grass':'#c4e8a4','landcover-grass-park':'#b5e298',
-  building:'#e0d5c8','building-top':'#e0d5c8','landuse-school':'#f6e6c4','landuse-hospital':'#f8d9d9','landuse-cemetery':'#cfe3bd',
-  'highway-path':'#bd8a6b','highway-minor':'#ffffff','highway-secondary-tertiary':'#ffe083','highway-primary':'#ffc65c','highway-trunk':'#ffb04a','highway-motorway':'#ff9a5a'};
-var NOC_BARVY={background:'#141b25',water:'#173f5f',park:'#183526','landcover-wood':'#173322','landcover-grass':'#1a3828','landcover-grass-park':'#183526',
-  building:'#222d3b','building-top':'#222d3b','highway-path':'#7d6a5c','highway-minor':'#3a4758','highway-secondary-tertiary':'#5c5434','highway-primary':'#6d5a30','highway-trunk':'#755a30','highway-motorway':'#7d5230'};
 function obarvi(styl){
   styl=JSON.parse(JSON.stringify(styl));
-  var noc=!!S.tmava,barvy=noc?NOC_BARVY:DEN_BARVY;
+  var F=NAV_VZHLED.faze[faze],noc=!!F.tma,barvy=F.vrstvy;
   // bez obchodů a značek podniků, ať je vidět trasa a body; zastávky MHD zůstávají
   styl.layers=styl.layers.filter(function(l){return !(l['source-layer']==='poi'&&l.id!=='poi_transit')&&l['source-layer']!=='housenumber'&&l.id!=='building-top';});
   styl.layers.forEach(function(l){
     var p=l.paint=l.paint||{},vec=l.type==='background'?'background-color':l.type+'-color',b=barvy[l.id];
     if(noc){
-      if(l.type==='fill'){p['fill-color']='#1a232f';delete p['fill-outline-color'];delete p['fill-pattern'];}
-      if(l.type==='line'){p['line-color']='#3a4758';delete p['line-pattern'];}
-      if(l.type==='symbol'){p['text-color']='#c5d0dc';p['text-halo-color']='#141b25';}
+      if(l.type==='fill'){p['fill-color']=F.plocha;delete p['fill-outline-color'];delete p['fill-pattern'];}
+      if(l.type==='line'){p['line-color']=F.cara;delete p['line-pattern'];}
+      if(l.type==='symbol'){p['text-color']=F.text;p['text-halo-color']=F.obrysTextu;}
       if(l.type==='raster')p['raster-opacity']=0;
     }
     if(b){p[vec]=b;delete p['fill-pattern'];}
-    if(/^highway-.*casing$/.test(l.id))p['line-color']=noc?'#0f151d':'#cbbba8';
+    if(/^highway-.*casing$/.test(l.id))p['line-color']=F.okrajCest;
   });
   // domy do výšky; pod popisky, ať jsou ulice čitelné
   var zdr=Object.keys(styl.sources).filter(function(k){return styl.sources[k].type==='vector'&&k==='openmaptiles';})[0];
@@ -576,17 +484,19 @@ function obarvi(styl){
     var vyska=['*',.75,['coalesce',['get','render_height'],6]];   // trochu nižší, ať nezakrývají cestu
     styl.layers.splice(kam,0,{id:'domy',type:'fill-extrusion',source:zdr,'source-layer':'building',minzoom:14,filter:['!=',['get','hide_3d'],true],
       layout:{visibility:S.plocha?'none':'visible'},
-      paint:{'fill-extrusion-color':noc?'#33435a':'#e9ddcf','fill-extrusion-opacity':.82,'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,vyska],
+      paint:{'fill-extrusion-color':F.domy,'fill-extrusion-opacity':.82,'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15,vyska],
         'fill-extrusion-base':['*',.75,['coalesce',['get','render_min_height'],0]]}});
   }
-  styl.light={anchor:'viewport',color:'#ffffff',intensity:noc?.25:.35};
-  styl.sky=noc?{'sky-color':'#0b1119','horizon-color':'#1c2836','fog-color':'#141b25'}:{'sky-color':'#a9d6f5','horizon-color':'#eaf3f8','fog-color':'#f1ece3'};
+  var sl=slunceV(Date.now(),poloha||STRED);             // stíny domů podle toho, kde slunce opravdu je
+  styl.light={anchor:'map',color:F.svetlo[0],intensity:F.svetlo[1],position:[1.5,noc?210:sl.azimut,noc?40:Math.max(25,Math.min(42,90-sl.vyska))]};
+  styl.sky={'sky-color':F.obloha[0],'horizon-color':F.obloha[1],'fog-color':F.obloha[2]};
   return styl;
 }
 var STYL=null,pripraveno=false;
 function podklad(){
-  $('mapa').classList.toggle('tmava',!!S.tmava);
-  $('bMapa').innerHTML='<svg viewBox="0 0 24 24">'+(S.tmava?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>':'<path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/>')+'</svg>'+(S.tmava?'Světlá mapa':'Tmavá mapa');
+  faze=chtenaFaze();var noc=faze==='noc';S.tmava=noc;
+  $('mapa').classList.toggle('tmava',noc);
+  $('bMapa').innerHTML='<svg viewBox="0 0 24 24">'+(noc?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>':'<path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/>')+'</svg>'+(noc?'Světlá mapa':'Tmavá mapa');
   if(STYL){pripraveno=false;mapa.setStyle(obarvi(STYL),{diff:false});}
 }
 // zástupná mapa, když barevná nejde stáhnout
@@ -622,6 +532,11 @@ function malirKolecka(b,img){
   else if(b.t==='t'||(b.t==='c'&&!b.sp)){g.fillStyle='#111';g.font=(b.t==='t'?'40px':'46px')+' system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(b.t==='t'?'🚋':'★',x,y+3);}
   return g.getImageData(0,0,96,116);
 }
+function okna(o){
+  var c=document.createElement('canvas');c.width=c.height=128;var g=c.getContext('2d'),n=7;g.fillStyle=o.zed;g.fillRect(0,0,128,128);
+  for(var y=0;y<6;y++)for(var x=0;x<6;x++){n=(n*16807)%2147483647;var r=n/2147483647;g.fillStyle=r<o.kolik?o.sviti[n%o.sviti.length]:o.tmave;g.fillRect(x*21.33+6,y*21.33+6,9,11);}
+  return g.getImageData(0,0,128,128);
+}
 function sipecka(){
   var c=document.createElement('canvas');c.width=c.height=36;var g=c.getContext('2d');
   g.strokeStyle='#fff';g.lineWidth=6;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(13,9);g.lineTo(23,18);g.lineTo(13,27);g.stroke();
@@ -644,7 +559,16 @@ mapa.on('style.load',function(){
   pripraveno=true;setTimeout(sbalPopisek,0);mapa.once('idle',sbalPopisek);
   Object.keys(DATA).forEach(function(k){mapa.addSource(k,{type:'geojson',data:DATA[k]});});
   OBR.sipecka=OBR.sipecka||sipecka();Object.keys(OBR).forEach(dejObrazek);
-  var noc=!!S.tmava,kulate={'line-cap':'round','line-join':'round'},mimoDomy=mapa.getStyle().layers.filter(function(l){return l.type==='symbol';})[0];
+  if(NAV_VZHLED.faze[faze].okna&&mapa.getLayer('domy')){   // v noci se v oknech svítí; střecha je vlastní vrstva bez oken
+    if(!mapa.hasImage('okna'))mapa.addImage('okna',okna(NAV_VZHLED.faze[faze].okna),{pixelRatio:4});
+    var strecha=Object.assign({},mapa.getStyle().layers.filter(function(l){return l.id==='domy';})[0],{id:'strechy',minzoom:15.01});
+    var vys=['*',.75,['coalesce',['get','render_height'],6]];
+    strecha.paint={'fill-extrusion-color':NAV_VZHLED.faze[faze].okna.zed,'fill-extrusion-height':['+',vys,.4],'fill-extrusion-base':vys,'fill-extrusion-opacity':.95};
+    mapa.setPaintProperty('domy','fill-extrusion-pattern',['step',['zoom'],'',15,'okna']);
+    mapa.setPaintProperty('domy','fill-extrusion-opacity',.95);
+    var za=mapa.getStyle().layers;mapa.addLayer(strecha,(za[za.findIndex(function(l){return l.id==='domy';})+1]||{}).id);
+  }
+  var noc=faze==='noc',kulate={'line-cap':'round','line-join':'round'},mimoDomy=mapa.getStyle().layers.filter(function(l){return l.type==='symbol';})[0];
   mimoDomy=mimoDomy&&mimoDomy.id;                      // čáry nad domy, ale pod názvy ulic
   function sirka(a,b,c){return ['interpolate',['exponential',1.4],['zoom'],13,a,16,b,19,c];}
   function pridejVrstvu(l,pod){mapa.addLayer(l,pod);}
@@ -699,90 +623,7 @@ function vzhledBodu(){                                  // ve 3D špendlíky zmi
 }
 function schovejSipku(){if(ja)ja.getElement().firstChild.style.visibility=objektyVidet()&&(postava!=='sipka'||S.auto)?'hidden':'';}
 
-// slepí tvary různých barev do jednoho modelu: [tvar, barva, x,y,z, otočení x,y,z, měřítko]
-function slep(casti){
-  var poz=[],nor=[],bar=[];
-  casti.forEach(function(c){
-    var g=c[0].index?c[0].toNonIndexed():c[0].clone(),b=new T.Color(c[1]),M=new T.Matrix4(),me=c[8]||[1,1,1];
-    M.compose(new T.Vector3(c[2]||0,c[3]||0,c[4]||0),new T.Quaternion().setFromEuler(new T.Euler(c[5]||0,c[6]||0,c[7]||0)),new T.Vector3(me[0],me[1],me[2]));
-    g.applyMatrix4(M);
-    var p=g.attributes.position.array,n=g.attributes.normal.array;
-    for(var i=0;i<p.length;i++){poz.push(p[i]);nor.push(n[i]);}
-    for(i=0;i<p.length/3;i++)bar.push(b.r,b.g,b.b);
-  });
-  var v=new T.BufferGeometry();
-  v.setAttribute('position',new T.Float32BufferAttribute(poz,3));v.setAttribute('normal',new T.Float32BufferAttribute(nor,3));v.setAttribute('color',new T.Float32BufferAttribute(bar,3));
-  return v;
-}
-function hranate(g){g=g.index?g.toNonIndexed():g;g.computeVertexNormals();return g;}   // ostré plošky
-function kvadr(x,y,z){return new T.BoxGeometry(x,y,z);}
-function koule(r){return new T.SphereGeometry(r,14,10);}
-function valec(a,b,v,n){var g=new T.CylinderGeometry(a,b,v,n||18);g.rotateX(Math.PI/2);return g;}   // stojí na výšku
-function kapsle(r,v){var g=new T.CapsuleGeometry(r,v,4,10);g.rotateX(Math.PI/2);return g;}
-function kuzel(r,v,n){var g=new T.ConeGeometry(r,v,n||14);g.rotateX(Math.PI/2);return g;}
-
-/* postavy: výška asi 1, koukají na sever (+y); končetiny se kývou při chůzi */
-function model(casti,klouby){
-  var g=new T.Group(),mat=new T.MeshLambertMaterial({vertexColors:true});g.klouby=[];
-  g.add(new T.Mesh(slep(casti),mat));
-  klouby.forEach(function(k){var x=new T.Group();x.position.set(k.x,k.y||0,k.z);x.smer=k.smer;x.osa=k.osa||'x';x.add(new T.Mesh(slep(k.casti),mat));g.add(x);g.klouby.push(x);});
-  g.traverse(function(o){o.frustumCulled=false;});
-  return g;
-}
-var MODELY={
-  batuzkar:function(){
-    var kuze='#f0c19c',bunda='#e8504f',kalhoty='#2b3d5b';
-    function noha(x,s){return {x:x,z:.36,smer:s,casti:[[kapsle(.062,.2),kalhoty,0,0,-.15],[kvadr(.12,.2,.08),'#f4f7fa',0,.03,-.32]]};}
-    function ruka(x,s){return {x:x,z:.62,smer:s,casti:[[kapsle(.048,.17),bunda,0,0,-.11],[koule(.052),kuze,0,0,-.24]]};}
-    return model([[kapsle(.145,.17),bunda,0,0,.5],[new T.TorusGeometry(.1,.035,8,16),'#ffd34d',0,0,.68],[koule(.165),kuze,0,.01,.83],
-      [new T.SphereGeometry(.178,16,8,0,6.3,0,1.45),'#2f7de1',0,0,.85,Math.PI/2],[koule(.05),'#ffffff',0,0,1.05],
-      [koule(.02),'#222222',-.06,.16,.84],[koule(.02),'#222222',.06,.16,.84],
-      [kvadr(.25,.13,.3),'#159a8c',0,-.18,.54],[kvadr(.18,.05,.13),'#0e776c',0,-.265,.48],[valec(.05,.05,.27),'#f6b73c',0,-.19,.72,0,Math.PI/2]],
-      [noha(-.075,1),noha(.075,-1),ruka(-.2,-1),ruka(.2,1)]);
-  },
-  liska:function(){
-    var o='#ee7b30',b='#fff4e6',t='#4a2f27';
-    function noha(x,s){return {x:x,z:.28,smer:s,casti:[[kapsle(.055,.14),o,0,0,-.11],[koule(.065),t,0,.02,-.22]]};}
-    function ruka(x,s){return {x:x,z:.52,smer:s,casti:[[kapsle(.042,.12),o,0,0,-.09],[koule(.05),t,0,0,-.18]]};}
-    return model([[kapsle(.14,.14),o,0,0,.43],[koule(.12),b,0,.055,.42],[koule(.185),o,0,0,.74,0,0,0,[1.1,1,.92]],[koule(.1),b,0,.12,.69],
-      [kuzel(.06,.13),b,0,.21,.7,-Math.PI/2],[koule(.026),t,0,.28,.7],[koule(.022),t,-.08,.165,.78],[koule(.022),t,.08,.165,.78],
-      [kuzel(.075,.2,4),o,-.11,0,.96],[kuzel(.075,.2,4),o,.11,0,.96],[kuzel(.035,.08,4),t,-.11,0,1.04],[kuzel(.035,.08,4),t,.11,0,1.04],
-      [new T.TorusGeometry(.115,.032,8,16),'#2f7de1',0,0,.59]],
-      [noha(-.075,1),noha(.075,-1),ruka(-.17,-1),ruka(.17,1),
-       {x:0,y:-.12,z:.32,smer:.5,osa:'z',casti:[[koule(.1),o,0,-.12,.06,.7,0,0,[.8,1.7,.8]],[koule(.085),b,0,-.29,.18,.7,0,0,[.8,1.3,.8]]]}]);
-  },
-  robot:function(){
-    var s='#dfe7ef',m='#4f6d8f',z='#38e08a';
-    function noha(x,q){return {x:x,z:.3,smer:q,casti:[[valec(.04,.04,.2),m,0,0,-.1],[kvadr(.13,.2,.08),s,0,.03,-.25]]};}
-    function ruka(x,q){return {x:x,z:.58,smer:q,casti:[[valec(.035,.035,.2),m,0,0,-.1],[koule(.06),s,0,0,-.22]]};}
-    return model([[kvadr(.34,.24,.32),s,0,0,.47],[kvadr(.2,.02,.14),z,0,.125,.49],[valec(.05,.05,.08),m,0,0,.66],[kvadr(.36,.28,.26),s,0,0,.82],
-      [kvadr(.28,.02,.15),'#16202c',0,.145,.83],[koule(.028),z,-.07,.155,.84],[koule(.028),z,.07,.155,.84],[valec(.012,.012,.14),m,0,0,1.01],[koule(.04),'#ff5470',0,0,1.1],
-      [kvadr(.24,.1,.24),m,0,-.17,.48],[valec(.045,.06,.12),'#f6b73c',-.06,-.18,.33],[valec(.045,.06,.12),'#f6b73c',.06,-.18,.33]],
-      [noha(-.09,1),noha(.09,-1),ruka(-.23,-1),ruka(.23,1)]);
-  },
-  auto:function(){
-    var c=[[kvadr(.56,1.1,.22),'#e8504f',0,0,.24],[kvadr(.5,.58,.2),'#2a3b50',0,-.06,.44],[kvadr(.47,.5,.05),'#e8504f',0,-.06,.555],
-      [kvadr(.12,.03,.07),'#fff3b0',-.18,.55,.27],[kvadr(.12,.03,.07),'#fff3b0',.18,.55,.27],[kvadr(.12,.03,.07),'#ff2d3f',-.18,-.55,.28],[kvadr(.12,.03,.07),'#ff2d3f',.18,-.55,.28],[kvadr(.2,.03,.08),'#ffffff',0,-.55,.2]];
-    [[-.27,.34],[.27,.34],[-.27,-.34],[.27,-.34]].forEach(function(k){c.push([valec(.13,.13,.1),'#1b1f25',k[0],k[1],.13,0,Math.PI/2],[valec(.06,.06,.11),'#c5ced8',k[0],k[1],.13,0,Math.PI/2]);});
-    return model(c,[]);
-  }
-};
-function tramvaj(){
-  var c=[[kvadr(1.25,.4,.42),'#d92f36',0,0,.36],[kvadr(1.26,.41,.15),'#f7efe0',0,0,.46],[kvadr(1.2,.36,.07),'#f7efe0',0,0,.6],[valec(.012,.012,.2),'#333333',0,0,.72],[kvadr(.3,.02,.02),'#333333',0,0,.82]];
-  [-.45,-.15,.15,.45].forEach(function(x){c.push([kvadr(.2,.43,.13),'#24374c',x,0,.46]);});
-  [-.38,.38].forEach(function(x){c.push([kvadr(.3,.3,.14),'#22262c',x,0,.1]);});
-  return slep(c);
-}
-function krystal(){                                     // vlastní tvar: šestiboký krystal s úlomky
-  function sutr(r,h){var a=kuzel(r,h*.62,6),b=kuzel(r,h*.38,6);b.rotateX(Math.PI);a.translate(0,0,h*.31);b.translate(0,0,-h*.19);return [hranate(a),hranate(b)];}
-  var v=sutr(.25,.86),u=sutr(.09,.32);
-  return slep([[v[0],'#ff3d63',0,0,.6],[v[1],'#a3123a',0,0,.6],[u[0],'#ff7d95',.3,.05,.42,.3,.4],[u[1],'#c4204b',.3,.05,.42,.3,.4],[u[0],'#ff7d95',-.27,-.12,.68,-.3,-.35],[u[1],'#c4204b',-.27,-.12,.68,-.3,-.35]]);
-}
-function hvezda(){
-  var s=new T.Shape();for(var i=0;i<10;i++){var a=i*Math.PI/5,r=i%2?.17:.4;s[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r);}
-  var g=new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:1});g.translate(0,0,-.06);g.rotateX(Math.PI/2);
-  return slep([[g,'#ffc928',0,0,.62]]);
-}
+var V3=triChyba?null:window.NAV_VZHLED.modely(T),MODELY=V3&&V3.postavy;
 // obrázek pokémona se podle svého obrysu vypoulí do plastické figurky
 function nafoukni(img){
   var V=256,c=document.createElement('canvas');c.width=c.height=V;var g=c.getContext('2d',{willReadFrequently:true});
@@ -813,16 +654,17 @@ function zalozTri(gl){
   tri={scena:new T.Scene(),kamera:new T.Camera(),figurky:{},postavy:{},kurz:null,faze:0,cas:0};
   tri.kresli=new T.WebGLRenderer({canvas:mapa.getCanvas(),context:gl,antialias:true});tri.kresli.autoClear=false;
   tri.svetlo=new T.HemisphereLight('#ffffff','#b9a892',2.1);tri.svetlo.position.set(0,0,1);tri.slunce=new T.DirectionalLight('#fff6e4',1.9);
-  tri.scena.add(tri.svetlo,tri.slunce);
+  tri.scena.add(tri.svetlo,tri.slunce);tri.les=new T.Scene();tri.svetlo2=tri.svetlo.clone();tri.slunce2=tri.slunce.clone();tri.les.add(tri.svetlo2,tri.slunce2);
   var barevny=new T.MeshLambertMaterial({vertexColors:true}),K=400;
-  var pod=valec(.36,.42,.1,28);pod.translate(0,0,.05);var vrch=valec(.31,.31,.02,28);vrch.translate(0,0,.11);
+  var pod=V3.valec(.36,.42,.1,28);pod.translate(0,0,.05);var vrch=V3.valec(.31,.31,.02,28);vrch.translate(0,0,.11);
   var pr=new T.TorusGeometry(.42,.035,8,28);
   var st=document.createElement('canvas');st.width=st.height=64;var g=st.getContext('2d'),q=g.createRadialGradient(32,32,4,32,32,32);q.addColorStop(0,'rgba(0,0,0,.5)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64);
   tri.stin=hromada(new T.PlaneGeometry(1.5,1.5),new T.MeshBasicMaterial({map:new T.CanvasTexture(st),transparent:true,depthWrite:false}),K,-2);
   tri.podstavec=hromada(pod,new T.MeshLambertMaterial(),K);tri.vrch=hromada(vrch,new T.MeshLambertMaterial({color:'#ffffff'}),K);
   tri.prsten=hromada(pr,new T.MeshLambertMaterial(),K);
-  tri.krystal=hromada(krystal(),new T.MeshLambertMaterial({vertexColors:true,emissive:'#5a0820'}),K);
-  tri.hvezda=hromada(hvezda(),barevny,K);tri.tramvaj=hromada(tramvaj(),barevny,4);
+  tri.krystal=hromada(V3.krystal(),new T.MeshLambertMaterial({vertexColors:true,emissive:'#5a0820'}),K);
+  tri.hvezda=hromada(V3.hvezda(),barevny,K);tri.tramvaj=hromada(V3.tramvaj(),barevny,4);
+  tri.stromy=[0,1].map(function(d){var h=hromada(V3.strom(d),barevny,600);tri.scena.remove(h);tri.les.add(h);return h;});
   // sloup světla nad další zastávkou, ať ji vidíš přes domy
   var sl=document.createElement('canvas');sl.width=4;sl.height=64;g=sl.getContext('2d');q=g.createLinearGradient(0,0,0,64);q.addColorStop(0,'rgba(60,240,130,0)');q.addColorStop(1,'rgba(60,240,130,.75)');g.fillStyle=q;g.fillRect(0,0,4,64);
   var sg=new T.CylinderGeometry(.34,.34,3.6,24,1,true);sg.rotateX(Math.PI/2);sg.translate(0,0,1.8);
@@ -855,12 +697,13 @@ function kresliTri(hlavni){
   // stejná velikost na displeji při každém přiblížení, dál od tebe se zmenšují samy
   var naBod=40075016*Math.cos(c.lat*Math.PI/180)/(512*Math.pow(2,mapa.getZoom())),U=naBod*46,azi=-mapa.getBearing()*Math.PI/180,t=klidne?0:ted/1000;
   tri.kamera.projectionMatrix.fromArray(hlavni).multiply(Mt.m.makeTranslation(mc.x,mc.y,0)).multiply(new T.Matrix4().makeScale(me,-me,me));
-  tri.svetlo.intensity=S.tmava?1.5:2.1;tri.slunce.intensity=S.tmava?1.2:1.9;
+  var F=NAV_VZHLED.faze[faze];tri.svetlo.color.set(F.obloha3d[0]);tri.svetlo.groundColor.set(F.obloha3d[1]);tri.svetlo.intensity=F.obloha3d[2];tri.slunce.color.set(F.slunce3d[0]);tri.slunce.intensity=F.slunce3d[1];
   tri.slunce.position.set(-1,-1.3,1.6).applyAxisAngle(new T.Vector3(0,0,1),azi);
   function misto(ll){var x=maplibregl.MercatorCoordinate.fromLngLat([ll[1],ll[0]]);return [(x.x-mc.x)/me,-(x.y-mc.y)/me];}
   var hr=[tri.stin,tri.podstavec,tri.vrch,tri.prsten,tri.krystal,tri.hvezda,tri.tramvaj,tri.sloup];
   Object.keys(tri.figurky).forEach(function(k){if(tri.figurky[k].hromada)hr.push(tri.figurky[k].hromada);});
-  hr.forEach(function(h){h.count=0;});
+  hr=hr.concat(tri.stromy);hr.forEach(function(h){h.count=0;});
+  stromy.forEach(function(x){dej(tri.stromy[x.d],misto(x.ll),0,x.v,x.o);});
   function dej(h,p,z,vel,rz,rx,barva){
     if(!h||h.count>=h.instanceMatrix.count)return;
     Mt.m.compose(Mt.p.set(p[0],p[1],z),Mt.q.setFromEuler(Mt.e.set(rx||0,0,rz||0)),Mt.s.setScalar(vel));
@@ -901,21 +744,124 @@ function kresliTri(hlavni){
   }
   if(efekty.length)mapa.triggerRepaint();
   var pl=mapa.getCanvas(),R=tri.kresli;
-  R.resetState();R.setViewport(0,0,pl.width,pl.height);R.clearDepth();       // zastávky jsou vidět i za domy
+  R.resetState();R.setViewport(0,0,pl.width,pl.height);
+  ['color','groundColor'].forEach(function(k){tri.svetlo2[k].copy(tri.svetlo[k]);});tri.svetlo2.intensity=tri.svetlo.intensity;tri.slunce2.color.copy(tri.slunce.color);tri.slunce2.intensity=tri.slunce.intensity;tri.slunce2.position.copy(tri.slunce.position);
+  R.render(tri.les,tri.kamera);R.clearDepth();           // stromy se za domy schovají, zastávky ne
   R.render(tri.scena,tri.kamera);R.resetState();
 }
 function vyberPostavu(){
   var box=$('postavy');box.textContent='';
   Object.keys(POSTAVY).forEach(function(k){
     var x=document.createElement('button');x.className=k===postava?'on':'';x.dataset.p=k;x.innerHTML='<b></b><span></span>';x.firstChild.textContent=POSTAVY[k][0];x.lastChild.textContent=POSTAVY[k][1];
-    x.onclick=function(){postava=k;localStorage.setItem('navigace_postava',k);$('oPostava').classList.remove('otevrene');karta(false);vzhledBodu();mapa.triggerRepaint();if(!ve3d())hlaska('Postavu uvidíš po zapnutí 3D.');};
+    x.onclick=function(){postava=k;localStorage.setItem('navigace_postava',k);vzhledBodu();document.querySelectorAll('#postavy button').forEach(function(q){q.classList.toggle('on',q===x);});mapa.triggerRepaint();if(!ve3d())hlaska('Postavu uvidíš po zapnutí 3D.');};
     box.appendChild(x);
   });
+}
+mapa.on('zoom',schovejSipku);
+window.__tri=function(){return tri&&{krystaly:tri.krystal.count,podstavce:tri.podstavec.count,figurky:Object.keys(tri.figurky).reduce(function(a,k){var h=tri.figurky[k].hromada;return a+(h?h.count:0);},0),sloup:tri.sloup.count,stromy:tri.stromy[0].count+tri.stromy[1].count,postava:Object.keys(tri.postavy).filter(function(k){return tri.postavy[k].visible;})[0]||null,faze:tri.faze,chyba:triChyba};};
+
+/* ---------- stromy v parcích ---------- */
+var stromy=[],stromyU=null;
+function uvnitr(p,kruhy){var ano=false;kruhy.forEach(function(k){for(var i=0,j=k.length-1;i<k.length;j=i++){if((k[i][1]>p[1])!==(k[j][1]>p[1])&&p[0]<(k[j][0]-k[i][0])*(p[1]-k[i][1])/(k[j][1]-k[i][1])+k[i][0])ano=!ano;}});return ano;}
+function plochy(vrstva,ok){
+  var v=[];
+  try{mapa.querySourceFeatures('openmaptiles',{sourceLayer:vrstva}).forEach(function(f){
+    if(ok&&!ok(f.properties))return;
+    var g=f.geometry;(g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).forEach(function(k){
+      var b=[1e9,1e9,-1e9,-1e9];k[0].forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});v.push([b,k]);});
+  });}catch(e){}
+  return v;
+}
+function vNich(p,s){return s.some(function(x){var b=x[0];return p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3]&&uvnitr(p,x[1]);});}
+function sazej(){                                      // jen kolem tebe, mimo domy a cesty, vždy na stejných místech
+  if(!tri||!pripraveno||!objektyVidet()||!mapa.getSource('openmaptiles'))return;
+  var c=mapa.getCenter(),tu=[c.lat,c.lng];if(stromyU&&m(tu,stromyU)<120)return;
+  if(!mapa.areTilesLoaded())return;
+  var les=plochy('landcover',function(p){return p.class==='wood';}),trava=plochy('landcover',function(p){return p.class==='grass';}).concat(plochy('park')),domy=plochy('building');
+  var K=20,R=400,dy=K/111200,dx=K/72700,cesty=[],nove=[];
+  for(var i=0;i<uzly.length;i++)if(m(uzly[i],tu)<R+60)hrany[i].forEach(function(h){if(h[0]>i)cesty.push([uzly[i],uzly[h[0]]]);});
+  function uCesty(p){return cesty.some(function(s){var ax=(s[1][1]-s[0][1])*72700,ay=(s[1][0]-s[0][0])*111200,px=(p[0]-s[0][1])*72700,py=(p[1]-s[0][0])*111200;
+    if(Math.abs(px)>60||Math.abs(py)>60)return false;var l=ax*ax+ay*ay,t=l?Math.max(0,Math.min(1,(px*ax+py*ay)/l)):0;return Math.hypot(px-ax*t,py-ay*t)<5;});}
+  var y0=Math.floor(tu[0]/dy),x0=Math.floor(tu[1]/dx),n=Math.ceil(R/K);
+  for(var y=y0-n;y<=y0+n;y++)for(var x=x0-n;x<=x0+n;x++){
+    var h=Math.sin(x*12.9898+y*78.233)*43758.5453;h-=Math.floor(h);var h2=(h*97)%1,h3=(h*991)%1;
+    var p=[(x+h2)*dx,(y+h3)*dy];if(Math.hypot((p[0]-tu[1])*72700,(p[1]-tu[0])*111200)>R)continue;
+    if(!(vNich(p,les)?h<.85:h<.34&&vNich(p,trava)))continue;
+    if(vNich(p,domy)||uCesty(p))continue;
+    nove.push({ll:[p[1],p[0]],v:7+h2*6,o:h3*6,d:h2<.35?1:0});if(nove.length>=600)break;
+  }
+  stromy=nove;stromyU=tu;mapa.triggerRepaint();
+}
+mapa.on('idle',sazej);
+
+/* ---------- oslava v cíli ---------- */
+function oslava(){
+  var druhy={},mega=0,min=S.zacatek?Math.round((Date.now()-S.zacatek)/60000):0;
+  S.hotove.forEach(function(id){var b=BODY[id];if(!b)return;if(b.t==='m')mega++;else if(b.sp)druhy[b.sp]=(druhy[b.sp]||0)+1;});
+  $('oslavaCisla').innerHTML='<div><b></b>ujito</div><div><b></b>na cestě</div><div><b></b>zastávek</div>';
+  var c=$('oslavaCisla').children;c[0].firstChild.textContent=km(S.ujito||0)+' km';c[1].firstChild.textContent=min>=60?Math.floor(min/60)+' h '+min%60+' min':min+' min';c[2].firstChild.textContent=S.hotove.length;
+  var box=$('oslavaDruhy');box.textContent='';
+  function kus(b,n,jm){var x=document.createElement('div');x.innerHTML=ikonaHTML(b,'')+'<b></b><span></span>';x.children[1].textContent=n+'×';x.lastChild.textContent=jm;box.appendChild(x);}
+  if(mega)kus({t:'m'},mega,'Mega energie');
+  Object.keys(druhy).sort(function(a,b){return druhy[b]-druhy[a];}).forEach(function(sp){var v=S.vlastni.filter(function(b){return String(b.sp)===sp;})[0];kus({t:'i',sp:+sp},druhy[sp],JMENA[sp]||(v&&v.jm)||'Pokémon');});
+  $('oOslava').classList.add('otevrene');ohnostroj();
+  if(navigator.vibrate&&nast('vibrace')!==false)navigator.vibrate([80,60,80,60,300]);
+}
+function ohnostroj(){
+  if(klidne)return;
+  var c=$('slava'),g=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,k=[],t0=performance.now(),posl=t0,dalsi=0,B=['#ff3d63','#ffc928','#38e08a','#4da3ff','#c084fc','#ffffff'];
+  c.style.display='block';
+  requestAnimationFrame(function krok(t){
+    var dt=Math.min(.05,(t-posl)/1000);posl=t;g.clearRect(0,0,W,H);
+    if(t>t0+dalsi&&dalsi<3600){dalsi+=380;var x=W*(.15+Math.random()*.7),y=H*(.12+Math.random()*.3),b=B[Math.floor(Math.random()*B.length)];
+      for(var i=0;i<46;i++){var a=i/46*6.283,r=90+Math.random()*130;k.push({x:x,y:y,vx:Math.cos(a)*r,vy:Math.sin(a)*r,z:1,b:Math.random()<.25?'#fff':b});}}
+    k=k.filter(function(p){p.z-=dt*.75;if(p.z<=0)return false;p.vy+=130*dt;p.vx*=1-dt*1.3;p.vy*=1-dt*.9;p.x+=p.vx*dt;p.y+=p.vy*dt;g.globalAlpha=p.z;g.fillStyle=p.b;g.beginPath();g.arc(p.x,p.y,1.4+2.4*p.z,0,7);g.fill();return true;});
+    if(k.length||dalsi<3600)requestAnimationFrame(krok);else c.style.display='none';
+  });
+}
+
+/* ---------- dosah: zavibruje jednou u každé zastávky ---------- */
+var ohlaseno=null,potichu=false;
+function dosah(id,je){
+  if(!je||ohlaseno===id)return;
+  ohlaseno=id;if(potichu)return;                       // posunul ses tlačítkem Hotovo, ne chůzí
+  window.__zavibroval=(window.__zavibroval||0)+1;
+  if(nast('vibrace')!==false&&navigator.vibrate)navigator.vibrate([140,90,140]);
+}
+
+/* ---------- mobilní aplikace: oznámení běží dál, i když je mapa schovaná ---------- */
+// Aplikace si z tohohle sama počítá vzdálenost a směr; stránka v prohlížeči nic takového nemá.
+function posliAplikaci(){
+  if(!window.NavigaceApp)return;
+  try{NavigaceApp.trasa(JSON.stringify({auto:!!S.auto,hotovo:S.hotove.length,celkem:S.hotove.length+S.poradi.length,vibrace:nast('vibrace')!==false,
+    stanice:S.poradi.slice(0,60).map(function(id,i){var b=BODY[id],c=i?(S.auto?[]:TRASA.useky[i-1].body):aktivniBody;return {id:id,nazev:nazev(b),la:b.ll[0],lo:b.ll[1],dosah:DOSAH[b.t]||20,cara:c};})}));}catch(e){}
+}
+function vezmiZAplikace(){                             // co jsi odškrtl v oznámení
+  if(!window.NavigaceApp)return;
+  try{JSON.parse(NavigaceApp.stopa()||'[]').forEach(function(x){ujdi([x[0],x[1]],x[2],x[3]);});JSON.parse(NavigaceApp.hotove()||'[]').forEach(function(id){if(S.poradi.indexOf(id)>=0)odskrtni(id);});}catch(e){}
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')vezmiZAplikace();});
+
+
+/* ---------- nastavení a plocha ---------- */
+var instalace=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();instalace=e;});
+function vyberZ(box,moznosti,ted,dej){
+  box.textContent='';moznosti.forEach(function(o){var x=document.createElement('button');x.className=o[0]===ted?'on':'';x.dataset.v=o[0];x.textContent=o[1];x.onclick=function(){dej(o[0]);};box.appendChild(x);});
+}
+function nastaveni(){
+  vyberPostavu();
+  vyberZ($('nSvetlo'),[['auto','Podle slunce'],['den','Světlá'],['noc','Tmavá']],nast('svetlo')||'auto',function(v){nast('svetlo',v);podklad();nastaveni();});
+  vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
+  var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
+  $('nPlocha').style.display=vApce?'none':'';
   $('oPostava').classList.add('otevrene');
 }
-$('bPostava').onclick=vyberPostavu;
-mapa.on('zoom',schovejSipku);
-window.__tri=function(){return tri&&{krystaly:tri.krystal.count,podstavce:tri.podstavec.count,figurky:Object.keys(tri.figurky).reduce(function(a,k){var h=tri.figurky[k].hromada;return a+(h?h.count:0);},0),sloup:tri.sloup.count,postava:Object.keys(tri.postavy).filter(function(k){return tri.postavy[k].visible;})[0]||null,faze:tri.faze,chyba:triChyba};};
+$('bPostava').onclick=function(){karta(false);nastaveni();};
+$('bPlocha').onclick=function(){
+  if(instalace){instalace.prompt();instalace=null;}else hlaska('V nabídce prohlížeče ⋮ vyber „Přidat na plochu“.');
+};
+if('serviceWorker' in navigator&&/\/navigace-3d\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 
 /* ---------- co s bodem ---------- */
 function ukazBod(id){
@@ -950,7 +896,7 @@ function kresli(){
     var p={id:b.id,t:b.t,img:obrazekBodu(b),trasa:vTrase[b.id]?1:0,dalsi:b.id===S.poradi[0]?1:0};if(b.n&&p.trasa)p.n=b.n;
     return {type:'Feature',properties:p,geometry:{type:'Point',coordinates:lonlat(b.ll)}};
   })});
-  dalsiZastavky();stavCile();
+  dalsiZastavky();potichu=true;stavCile();potichu=false;posliAplikaci();
 }
 function dalsiZastavky(){
   var ul=$('dalsi');ul.textContent='';
@@ -1000,14 +946,14 @@ function stavCile(){
   if(!poloha){kresliAktivni([]);velke('…','čekám na GPS');souhrn(0);smerCile=null;$('sipka').textContent='';$('hotovo').classList.remove('blizko');return;}
   if(S.auto){stavAuto(b);return;}
   if(posledniCil!==b.id||!posledniStart||m(poloha,posledniStart)>12){
-    var r=kCili(poloha,b);kresliAktivni(r.body,r.primo);delka=r.m;
+    var r=kCili(poloha,b);kresliAktivni(r.body,r.primo);delka=r.m;posliAplikaci();
     posledniStart=poloha;posledniCil=r.primo?null:b.id;
   }
   var primo=m(poloha,b.ll);
   // šipka míří na bod cesty asi 30 m před tebou, ne vzdušnou čarou na cíl
   var k=aktivniBody.filter(function(x){return m(poloha,x)>30;})[0]||aktivniBody[aktivniBody.length-1]||b.ll;
   smerCile=azimut(poloha,k);otocSipku();
-  var vDosahu=primo<=(DOSAH[b.t]||0);
+  var vDosahu=primo<=(DOSAH[b.t]||0);dosah(b.id,primo<=(DOSAH[b.t]||20));
   if(vDosahu)velke('V dosahu',Math.round(primo)+' m');else velke(primo<40?Math.round(primo)+' m':metry(delka),'k cíli');
   souhrn(delka);
   $('hotovo').classList.toggle('blizko',primo<=(DOSAH[b.t]||45));
@@ -1026,7 +972,7 @@ function zarad(id){
   for(var i=1;i<S.poradi.length;i++){var a=BODY[S.poradi[i-1]].ll,b=BODY[S.poradi[i]].ll,c=cesta(a,p).m+cesta(p,b).m-cesta(a,b).m;if(c<cena){cena=c;nej=i;}}
   presun(id,nej);hlaska('Zařazeno jako '+(S.poradi.indexOf(id)+1)+'. v pořadí');
 }
-function odskrtni(id){if(objektyVidet()&&BODY[id])efekty.push({b:BODY[id],t0:performance.now()});zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==id;});if(S.hotove.indexOf(id)<0)S.hotove.push(id);});}
+function odskrtni(id){if(objektyVidet()&&BODY[id])efekty.push({b:BODY[id],t0:performance.now()});zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==id;});if(S.hotove.indexOf(id)<0)S.hotove.push(id);if(!S.zacatek)S.zacatek=Date.now();});if(!S.poradi.length&&S.hotove.length>1)oslava();}
 var casHlasky;
 function hlaska(t){var h=$('hlaska');h.textContent=t;h.style.display='block';clearTimeout(casHlasky);casHlasky=setTimeout(function(){h.style.display='none';},3500);}
 
@@ -1108,6 +1054,7 @@ function pridej(kam){
   hlaska(daleko>3000?'Pozor, bod je '+(daleko/1000).toFixed(1).replace('.',',')+' km daleko. Zpět ho zruší.':'Bod přidán');
 }
 function zeSchranky(samo){
+  if(window.NavigaceApp){var z=rozeber(NavigaceApp.schranka()||'');if(z&&!(samo===true&&$('sour').value))$('sour').value=z[0]+', '+z[1];return;}
   if(!navigator.clipboard||!navigator.clipboard.readText){$('chyba').textContent='Podrž prst v poli a dej Vložit.';return;}
   navigator.clipboard.readText().then(function(t){
     if(samo===true&&$('sour').value)return;            // nepřepsat, co už píšeš
@@ -1326,11 +1273,11 @@ mapa.on('dragstart',pustMe);
 $('bKompas').onclick=function(){S.sever=!S.sever;uloz();tlacitkoKompas();if(S.sever){otocka=0;plynule();}else otacej();};
 $('b3d').onclick=function(){
   S.plocha=!S.plocha;uloz();tlacitko3d();vzhledBodu();
-  if(pripraveno&&mapa.getLayer('domy'))mapa.setLayoutProperty('domy','visibility',S.plocha?'none':'visible');
+  if(pripraveno&&mapa.getLayer('domy'))['domy','strechy'].forEach(function(l){if(mapa.getLayer(l))mapa.setLayoutProperty(l,'visibility',S.plocha?'none':'visible');});
   plynule();
 };
 tlacitkoKompas();tlacitko3d();
-$('bMapa').onclick=function(){S.tmava=!S.tmava;uloz();podklad();};
+$('bMapa').onclick=function(){nast('svetlo',faze==='noc'?'den':'noc');podklad();};
 $('bSeznam').onclick=function(){$('oSeznam').classList.add('otevrene');seznam();$('seznam').scrollTop=0;};
 $('bVlozit').onclick=function(){$('chyba').textContent='';$('oVlozit').classList.add('otevrene');zeSchranky(true);};
 $('bSchranka').onclick=function(){zeSchranky(false);};
@@ -1338,7 +1285,7 @@ $('bHned').onclick=function(){pridej(0);};
 $('bNaPozici').onclick=function(){pridej((parseInt($('pozice').value,10)||1)-1);};
 $('bReset').onclick=function(){
   if(!confirm('Smazat odškrtnuté body i vlastní souřadnice a začít od původní trasy?'))return;
-  var st=S;S=vychozi();S.tmava=st.tmava;S.plocha=st.plocha;S.sever=st.sever;uplatniPosuny();kandPamet={};posledniCil=null;uloz();kresli();seznam();
+  var st=S;ohlaseno=null;S=vychozi();S.tmava=st.tmava;S.plocha=st.plocha;S.sever=st.sever;uplatniPosuny();kandPamet={};posledniCil=null;uloz();kresli();seznam();
 };
 document.querySelectorAll('[data-zavri]').forEach(function(x){x.onclick=function(){x.closest('.okno').classList.remove('otevrene');};});
 
@@ -1397,7 +1344,7 @@ if(navigator.geolocation){
       var el=document.createElement('div');el.innerHTML='<div class="ja bezsmeru">'+SIPKA+'<div class="tecka"></div></div>';el.style.pointerEvents='none';el.style.zIndex=3;
       ja=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([poloha[1],poloha[0]]).addTo(mapa);
     }
-    ujdi(poloha,c.accuracy||0);
+    ujdi(poloha,c.accuracy||0);sazej();
     stavCile();otocMe();schovejSipku();
     var kam=S.auto&&naCare?naCare:poloha;                 // v autě drží šipku na silnici
     if(prvni){videt=kam;ja.setLngLat([kam[1],kam[0]]);if(sleduj&&!vybiram)kamera(kam,16.7);}
@@ -1408,7 +1355,7 @@ if(navigator.geolocation){
 function nezhasinej(){if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').catch(function(){});}
 document.addEventListener('visibilitychange',nezhasinej);document.addEventListener('pointerdown',nezhasinej,{once:true});nezhasinej();
 
-kresli();
+kresli();vezmiZAplikace();
 if(cekaNovaTrasa)hlaska('Je tu nová trasa. Nasadí ji Celé pořadí → Začít znovu (smaže odškrtnuté i tvoje body).');
 })();
 </script>
