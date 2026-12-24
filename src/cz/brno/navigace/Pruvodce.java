@@ -227,7 +227,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         u.postup = "hotovo " + h + " z " + c + "  ·  klepni pro mapu";
         JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);
         if (pak != null) {
-            int m = pak.optInt("m", -1); String kus = m < 0 ? "" : m < 5 ? "  ·  na místě" : "  ·  " + delka(m);
+            int m = pak.optInt("m", -1); String kus = m < 0 ? "" : m < 5 ? "  ·  na místě" : "  ·  " + delka(Math.max(m, 10));
             u.obrPotom = obrazek(pak); u.potom = pak.optString("nazev") + kus; u.potomKratce = pak.optString("kratce", pak.optString("nazev")) + kus;
         }
         okenko.nastav(u);

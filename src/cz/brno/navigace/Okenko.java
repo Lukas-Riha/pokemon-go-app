@@ -63,7 +63,8 @@ class Okenko {
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
         hotovo.setOnClickListener(v -> { zvetsi(false); poHotovo.run(); });
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)); hl.topMargin = dp(8);
-        koren.addView(radek); koren.addView(radekPotom); koren.addView(postup); koren.addView(hotovo, hl);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);   // šířku určuje nejdelší řádek, žádný se neořízne
+        koren.addView(radek, rl); koren.addView(radekPotom); koren.addView(postup); koren.addView(hotovo, hl);
         p = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT; p.setTitle("NavigaceOkenko");
@@ -111,7 +112,7 @@ class Okenko {
 
     private void rozmery() {
         umisti(ikona, 30 * mira, 0); umisti(sipka, 26 * mira, 8); umisti(ikonaPotom, 16 * mira, 4);
-        LinearLayout.LayoutParams t = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1); t.leftMargin = dp(6); texty.setLayoutParams(t);
+        LinearLayout.LayoutParams t = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); t.leftMargin = dp(6); texty.setLayoutParams(t); texty.setMinimumWidth(dp(62 * mira)); potom.setPadding(dp(4), 0, 0, 0);
         dalka.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16 * mira); nazev.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11 * mira);
         for (TextView x : new TextView[]{pak, potom, postup}) x.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11 * mira);
         LinearLayout.LayoutParams r = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); r.topMargin = dp(4 * mira); radekPotom.setLayoutParams(r);

@@ -9,6 +9,9 @@ jdi(){ for k in $(seq "$3"); do adb emu geo fix 16.60899 "$(awk "BEGIN{printf \"
 metru(){ echo "$1" | grep -oE "\([0-9,]+ k?m" | tr -d '(' | tr , . | awk '{print ($2=="km")?$1*1000:$1}'; }
 # Ujde kus a porovná: když vzdálenost k cíli klesá, musí šipka mířit dopředu, když roste, dozadu.
 over(){ jdi "$2" "$3" 6; A=$(ozn); jdi "$(awk "BEGIN{print $2+$3*6}")" "$3" 8; C=$(ozn); a=$(metru "$A"); c=$(metru "$C"); echo "$1: ${a:-?} m -> $C"
+  # GPS emulátoru občas uvázne celému systému; pozná se podle polohy v Androidu, ne podle aplikace (75 = pustit znovu)
+  M=$(awk "BEGIN{printf \"%.6f\",$2+$3*14}"); S=$(adb shell dumpsys location | tr -d '\r' | grep -oE "last location=Location\[gps [0-9.]+" | head -1 | grep -oE "[0-9.]+$"); echo "    poloha v systému: ${S:-nic}, má být $M"
+  [ -n "$S" ] && awk "BEGIN{d=$S-$M; exit !(d>0.0002||d<-0.0002)}" && { echo "GPS emulátoru vázne"; exit 75; }
   if [ -z "$a" ] || [ -z "$c" ] || [ "$a" = "$c" ]; then false; elif awk "BEGIN{exit !($c<$a)}"; then echo "$C" | grep -qE "↖|↑|↗"; else echo "$C" | grep -qE "↘|↓|↙"; fi
   zkus "$1: šipka odpovídá tomu, jestli se cíl blíží" $?; }
 adb install -r out/navigace.apk

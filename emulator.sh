@@ -16,9 +16,10 @@ for i in $(seq 40); do adb shell ping -c1 -W2 lukas-riha.github.io 2>/dev/null |
 # Emulátor se občas sám restartuje; aplikace za to nemůže, zkouška se pak pustí znovu. Jiné selhání se neopakuje.
 beh(){ echo "$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r') $(adb shell pidof system_server | tr -d '\r')"; }
 for pokus in 1 2 3; do
-  P=$(beh); bash "$2" && exit 0
-  [ "$(beh)" = "$P" ] && exit 1
-  echo "EMULÁTOR SE BĚHEM ZKOUŠKY RESTARTOVAL, znovu"
+  P=$(beh); V=0; bash "$2" || V=$?
+  [ $V = 0 ] && exit 0
+  if [ $V = 75 ]; then echo "GPS EMULÁTORU UVÁZLA, znovu po restartu"; adb reboot; sleep 15
+  elif [ "$(beh)" = "$P" ]; then exit 1; else echo "EMULÁTOR SE BĚHEM ZKOUŠKY RESTARTOVAL, znovu"; fi
   for i in $(seq 60); do nabehl && break; sleep 3; done; sleep 10
 done
 exit 1
