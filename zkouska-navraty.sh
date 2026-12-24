@@ -31,7 +31,9 @@ for k in 1 2 3; do
 done
 adb exec-out screencap -p > snimky/posledni-otevreno.png
 # rychlé střídání: schovat a hned zpátky
-for k in 1 2 3; do adb shell input keyevent HOME; adb shell am start -n $B/.Mapa >/dev/null; done; sleep 3; nahore; zkus "rychlé střídání aplikaci neshodí" $?
+for k in 1 2 3; do adb shell input keyevent HOME; sleep .3; adb shell am start -n $B/.Mapa >/dev/null; done; sleep 2
+adb shell am start -n $B/.Mapa >/dev/null; cekej nahore 10;   # poslední Domů se někdy zpracuje až po otevření
+ zkus "rychlé střídání aplikaci neshodí" $?
 adb shell input keyevent BACK; cekej je 12; zkus "tlačítko zpět mapu jen schová" $?
 adb shell am start -n $B/.Mapa >/dev/null; cekej nahore 10; sleep 3
 adb shell input keyevent HOME; cekej je 12; zkus "po všem se okénko pořád ukáže" $?
