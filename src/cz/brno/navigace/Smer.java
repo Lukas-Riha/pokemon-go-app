@@ -23,6 +23,7 @@ class Smer {
     }
 
     void poloha(Location l) {
+        android.util.Log.i("SMER", String.format("%.6f %.6f v=%.2f %b acc=%.0f brg=%.0f t=%d n=%d kompas=%.0f oprava=%.0f %s", l.getLatitude(), l.getLongitude(), l.getSpeed(), l.hasSpeed(), l.getAccuracy(), l.getBearing(), l.getElapsedRealtimeNanos() / 1000000, n, kompas, oprava, l.getProvider()));
         if (l.getAccuracy() > 25 || l.hasSpeed() && l.getSpeed() < .3f) { od = null; return; }
         if (od == null || l.getElapsedRealtimeNanos() - od.getElapsedRealtimeNanos() > 25_000_000_000L) { zacni(l); return; }
         float d = od.distanceTo(l);
@@ -35,6 +36,7 @@ class Smer {
                 // dva úseky po sobě tvrdí totéž: platí jejich průměr; jeden odlišný (třeba skok GPS) posune směr jen napůl
                 oprava = (float) ((Double.isNaN(minula) ? nova : Math.abs(shoda) < 40 ? nova + shoda / 2 : oprava + rozdil(nova, oprava) / 2) % 360);
                 minula = nova;
+                android.util.Log.i("SMER", "SROVNANI chuze=" + chuze + " nova=" + nova + " shoda=" + shoda + " oprava=" + oprava + " R=" + Math.hypot(x, y) / n);
             }
         }
         zacni(l);
