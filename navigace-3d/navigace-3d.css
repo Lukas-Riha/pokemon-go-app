@@ -1,11 +1,11 @@
 /* VZHLED 3D navigace. Barvy mapy a 3D modely jsou v navigace-3d-vzhled.js. */
-  :root{--plocha:#12161c;--plocha2:#1d232c;--cara:#2e3743;--text:#f4f7fa;--tlum:#a3afbd;--zelena:#22c55e;--karta:190px}
+  :root{--plocha:#101e32;--plocha2:#203450;--cara:#435976;--text:#fff;--tlum:#c5d5e9;--zelena:#63f1c0;--karta:210px}
   html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:var(--plocha);color:var(--text);overscroll-behavior:none;overflow:hidden}
   button,input{font:inherit;color:inherit}
-  button{background:var(--plocha2);border:1px solid var(--cara);border-radius:14px;padding:11px 13px;cursor:pointer;touch-action:manipulation}
+  button{min-width:44px;min-height:44px;font-weight:600;background:var(--plocha2);border:1px solid var(--cara);border-radius:14px;padding:11px 13px;cursor:pointer;touch-action:manipulation}
   button:active{filter:brightness(1.25)}
   button:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
-  button.on{background:#14532d;border-color:var(--zelena)}
+  button.on{background:#104c49;color:#8effdb;border-color:var(--zelena)}
   svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #obal{position:fixed;inset:0}
   #mapa{position:absolute;inset:0;background:#efe9df}
@@ -15,26 +15,26 @@
   #bTrasy{left:12px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;background:var(--plocha)}
   #pravo{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:10px}
   #pravo button{width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%;box-shadow:0 3px 12px rgba(0,0,0,.3);background:var(--plocha);font-weight:700;font-size:14px}
-  #pravo button.on{background:#14532d}
+  #pravo button.on{background:#104c49;color:#8effdb}
   #karta{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--plocha);border-radius:24px 24px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);padding:0 14px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;max-width:560px;margin:0 auto}
-  #tahlo{display:block;width:100%;height:24px;padding:0;border:0;background:none;touch-action:none;border-radius:0}
-  #tahlo::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#4b5665;margin:0 auto}
+  #tahlo{display:block;width:100%;height:44px;margin:-10px 0;padding:0;border:0;background:none;touch-action:none;border-radius:0}
+  #tahlo::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#8da6c2;margin:0 auto}
   #nahore{display:flex;gap:12px;align-items:center;height:74px;touch-action:none}
   #cilIkona{width:64px;height:64px;flex:none;display:grid;place-items:center}
   #cilText{flex:1;min-width:0}
   #cilNazev{font-size:14px;color:var(--tlum);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #cilKde{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
-  #cilKde b{font-size:32px;line-height:1.15;font-variant-numeric:tabular-nums}
+  #cilKde b{font-size:clamp(28px,8vw,34px);letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums}
   #cilKde span{font-size:14px;color:var(--tlum);overflow:hidden;text-overflow:ellipsis}
   #sipka{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--plocha2);font-size:30px;line-height:1}
   #sipka:empty{visibility:hidden}
-  #sipka svg{width:30px;height:30px;fill:#4ade80;stroke:none}
-  #postup{height:5px;border-radius:3px;background:var(--plocha2);margin:4px 0 6px;overflow:hidden}
+  #sipka svg{width:30px;height:30px;fill:var(--zelena);stroke:none}
+  #postup{height:6px;border-radius:3px;background:#364966;margin:4px 0 6px;overflow:hidden}
   #postup i{display:block;height:100%;width:0;background:var(--zelena);border-radius:3px;transition:width .3s}
   #souhrn{display:flex;justify-content:space-between;font-size:13px;color:var(--tlum);font-variant-numeric:tabular-nums;min-height:18px}
   #akce{display:grid;grid-template-columns:58px 1fr 58px;gap:10px;margin-top:9px}
   #akce button{height:58px;padding:0;display:grid;place-items:center;border-radius:18px}
-  #akce #hotovo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;background:#14532d;border-color:#15803d}
+  #akce #hotovo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;background:#12574f;color:#fff;border-color:#3fac95}
   #hotovo.blizko{background:var(--zelena)!important;color:#04210f}
   #hotovo:disabled{opacity:.4}
   #vic{display:none;padding-top:12px}
@@ -49,9 +49,9 @@
   .prepinac{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
   .prepinac button{font-size:14px;min-height:46px;padding:4px}
   #bPlocha{width:100%;min-height:50px}
-  #oslavaCisla{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:13px;color:var(--tlum)}
+  #oslavaCisla{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px;text-align:center;font-size:13px;color:var(--tlum)}
   #oslavaCisla div{background:var(--plocha2);border-radius:16px;padding:12px 4px}
-  #oslavaCisla b{display:block;font-size:22px;color:var(--text);white-space:nowrap}
+  #oslavaCisla b{display:block;font-size:clamp(17px,4.9vw,22px);color:var(--zelena);line-height:1.4;margin-bottom:3px}
   #oslavaDruhy{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px;margin-top:18px}
   #oslavaDruhy>div{display:grid;justify-items:center;gap:3px;font-size:13px;color:var(--tlum)}
   #oslavaDruhy>div>b{font-size:18px;color:var(--text)}
@@ -79,10 +79,10 @@
   .ja svg{width:44px;height:44px;fill:#2563eb;stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
   .ja .tecka{display:none;width:20px;height:20px;border-radius:50%;background:#2563eb;border:4px solid #fff;box-shadow:0 0 0 9px rgba(37,99,235,.25)}
   .ja.bezsmeru svg{display:none}.ja.bezsmeru .tecka{display:block}
-  .okno{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+  .okno{position:fixed;inset:0;z-index:2000;background:rgba(4,12,29,.65);display:none;align-items:flex-end;justify-content:center}
   .okno.otevrene{display:flex}
   .okno>div{background:var(--plocha);width:100%;max-width:560px;max-height:85%;display:flex;flex-direction:column;border-radius:24px 24px 0 0;padding:16px 14px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto}
-  .okno h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .okno h2{font-size:21px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .okno h2 button{font-size:14px;font-weight:500;padding:8px 12px}
   #oBod h2>span{display:flex;align-items:center;gap:14px;min-width:0}
   #oBod h2 small{display:block;font-weight:400;font-size:13px;color:var(--tlum)}
@@ -129,3 +129,62 @@
   #chyba{color:#fca5a5;font-size:14px;min-height:18px;margin-top:6px}
   #hlaska{position:fixed;left:14px;right:14px;bottom:calc(var(--karta) + 14px);z-index:2100;max-width:532px;margin:0 auto;background:#0b0e12;border:1px solid var(--cara);border-radius:14px;padding:12px;text-align:center;font-size:15px;display:none}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* Ovládání mapy a spodní panel */
+  #karta,.okno>div{background:linear-gradient(155deg,#1b314d,var(--plocha) 64%);border-top:1px solid #ffffff36}
+  #bTrasy,#pravo button{box-shadow:0 3px 12px #07162b50,0 0 0 2px #ffffff90}
+  #pravo button.on{background:#102e41;color:var(--zelena);border-color:#428675}
+  #cilNazev,#souhrn{font-weight:600}
+  #sipka{background:#113f42;box-shadow:inset 0 0 0 2px #337b78}
+  #postup i{background:linear-gradient(90deg,#35bad7,var(--zelena))}
+  #hotovo.blizko{box-shadow:0 3px 16px #36ffb632}
+  #akce #hotovo.blizko{color:#052e2a}
+  #oPostava button.on{background:#93f6d7;color:#092f34;border-color:#bdffec;box-shadow:0 2px 12px #39eabd20}
+  #postavy button{font-size:13px}
+  .okno h3{color:#e0ebfc;font-weight:700}
+  .okno h2 button{font-weight:600}
+  #oOslava>div{background:radial-gradient(ellipse at top left,#185653,transparent 65%),var(--plocha)}
+  #oOslava h2{color:#ffdc84}
+  #oslavaCisla div{background:#09182ca8;border:1px solid #ffffff26}
+  #oslavaDruhy>div{overflow-wrap:anywhere}
+  #oslavaDruhy .bod{margin-bottom:4px;box-shadow:0 0 0 4px #ffffff14}
+  #seznam .uchop,#seznam .jm{min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+  #seznam .uchop{min-width:44px;align-items:center}
+  #seznam .jm{overflow-wrap:anywhere}
+
+/* Povrch navigace se řídí osvětlením mapy. */
+body{--paper:#fcfaf3;--well:#edece2;--edge:#b9c9bf;--ink:#143e3b;--sub:#45625f;--accent:#116955;--action:#075b49;--action-text:white}
+body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf8;--sub:#bed7d4;--accent:#9df4d5;--action:#96f0cf;--action-text:#113c35}
+#karta,.okno>div,#pravo,#bTrasy{--plocha:var(--paper);--plocha2:var(--well);--cara:var(--edge);--tlum:var(--sub);--text:var(--ink);color:var(--ink)}
+#karta,.okno>div,.okno.domu{background:var(--paper)}
+#karta{border-radius:24px 24px 0 0;border-top:2px solid var(--edge);box-shadow:0 -4px 20px #17382c35}
+#tahlo::before{background:var(--edge)}
+#cilNazev{color:var(--sub);font-size:14px}
+#cilKde b{font-weight:780;letter-spacing:-.05em}
+#sipka{background:var(--well);box-shadow:inset 0 0 0 1px var(--edge)}
+#sipka svg{fill:var(--accent)}
+#postup{height:5px;background:var(--well)}
+#postup i{background:var(--accent)}
+#akce button,#volby button{border-radius:13px}
+#akce #hotovo,#akce #hotovo.blizko{background:var(--action)!important;color:var(--action-text);border-color:transparent;box-shadow:none}
+#akce #hotovo.blizko{outline:2px solid var(--accent);outline-offset:2px}
+#pravo{gap:0;overflow:hidden;border:1px solid var(--edge);border-radius:18px;background:var(--paper);box-shadow:0 3px 12px #112c3438}
+#pravo button,#pravo button.on{border-radius:0;box-shadow:none;border:0;background:var(--paper);color:var(--ink)}
+#pravo button.on{color:var(--accent);background:var(--well)}
+#pravo button+button{border-top:1px solid var(--edge)}
+#bTrasy{border-radius:22px;border-color:var(--edge);box-shadow:0 3px 12px #112c3438}
+.okno h3{color:var(--sub)}
+.okno h2{color:var(--ink);padding-bottom:8px;border-bottom:1px solid var(--edge)}
+.okno input[type=text],.okno input[type=number]{background:var(--well);color:var(--ink)}
+#postavy,#volby{gap:5px}
+#oPostava button.on,.okno button.on{background:var(--action);color:var(--action-text);border-color:var(--action);box-shadow:none}
+#oOslava>div{background:var(--paper)}
+#oOslava h2,#oslavaCisla b{color:var(--accent)}
+#oslavaCisla div,#oslavaDruhy>div{background:var(--well);border-radius:14px}
+#oslavaDruhy{gap:6px;margin-top:10px}
+#oslavaDruhy>div{padding:8px 2px}
+#oslavaDruhy .bod{box-shadow:none}
+.bod.foto img{filter:none}
+.bod i{background:#173c42;color:white;border:2px solid white}
+#trasy li.ted .jm,#cloud a{color:var(--accent)}
+#seznam li.tazeny{background:var(--well)}
