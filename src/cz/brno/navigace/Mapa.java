@@ -33,6 +33,7 @@ public class Mapa extends Activity {
     @Override protected void onCreate(Bundle stav) {
         super.onCreate(stav);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.HARDWARE.contains("ranchu")) WebView.setWebContentsDebuggingEnabled(true);   // jen v emulátoru, kvůli zkoušce
         web = new WebView(this);
         web.setBackgroundColor(0xff12161c);
         WebSettings n = web.getSettings();

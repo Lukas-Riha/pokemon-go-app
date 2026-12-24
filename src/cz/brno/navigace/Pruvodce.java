@@ -21,6 +21,7 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -70,8 +71,9 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         LocationManager lm = getSystemService(LocationManager.class);
         try {
             if (tady == null) tady = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-            String zdroj = Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER) ? LocationManager.FUSED_PROVIDER : LocationManager.GPS_PROVIDER;
-            lm.requestLocationUpdates(zdroj, 2000, 3, this);
+            if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER))   // bez vyžádané přesnosti by poloha chodila jen občas
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(2000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(3).build(), getMainExecutor(), this);
+            else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 3, this);
         } catch (SecurityException e) { stopSelf(); return; }
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);

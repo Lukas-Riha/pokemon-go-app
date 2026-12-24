@@ -10,7 +10,7 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb 
 gps 49.20918 16.60899; adb logcat -c
 adb shell am start -W -n $B/.Mapa
 for i in 1 2 3 4 5 6 7 8; do gps 49.20918 16.60899 6; done
-adb exec-out screencap -p > snimky/1-mapa.png
+node ladeni.mjs; adb exec-out screencap -p > snimky/1-mapa.png
 adb shell input keyevent HOME; sleep 3
 gps 49.21100 16.60899; gps 49.21105 16.60899; gps 49.21110 16.60899 4
 A=$(ozn); echo "$A"; echo "$A" | grep -Eq "title=.*[0-9] (m|km)"; zkus "schovaná aplikace ukazuje vzdálenost" $?
