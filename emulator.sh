@@ -12,6 +12,7 @@ echo no | avdmanager create avd -n t -k "$O" -d pixel_6 > /dev/null
 nabehl(){ [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 for i in $(seq 90); do nabehl && break; sleep 3; done
 tail -5 emulator.txt; nabehl; sleep 8
+for i in $(seq 40); do adb shell ping -c1 -W2 lukas-riha.github.io 2>/dev/null | grep -q "bytes from" && echo "internet jde" && break; [ $((i%10)) = 0 ] && adb shell svc wifi disable && sleep 2 && adb shell svc wifi enable; sleep 2; done
 # Emulátor se občas sám restartuje; aplikace za to nemůže, zkouška se pak pustí znovu. Jiné selhání se neopakuje.
 beh(){ echo "$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r') $(adb shell pidof system_server | tr -d '\r')"; }
 for pokus in 1 2 3; do

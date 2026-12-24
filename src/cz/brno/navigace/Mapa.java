@@ -33,6 +33,7 @@ public class Mapa extends Activity {
     static final String ADRESA = "https://" + WEB + CESTA + "navigace/#dnes";
     static volatile boolean vidno;
     private WebView web;
+    private boolean nenacteno;             // stránka nešla stáhnout, zkouší se znovu
     private volatile boolean nase;          // most do aplikace smí používat jen naše stránka
 
     @Override protected void onCreate(Bundle stav) {
@@ -55,6 +56,10 @@ public class Mapa extends Activity {
                 if (jeNase(u) || h.equals("login.microsoftonline.com") || h.equals("login.live.com")) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (RuntimeException e) { /* není v čem otevřít */ }
                 return true;
+            }
+            @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (!r.isForMainFrame() || !jeNase(r.getUrl())) return;
+                nenacteno = true; v.postDelayed(Mapa.this::znovu, 4000);
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap b) { nase = jeNase(Uri.parse(url)); }
         });
@@ -99,8 +104,12 @@ public class Mapa extends Activity {
         if (vidno) return;
         vidno = true;
         web.onResume();
+        znovu();
         if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(true); else pruvodce();
     }
+
+    /** Bez signálu při spuštění: jakmile internet naskočí, mapa se načte sama. */
+    private void znovu() { if (nenacteno && vidno && !isDestroyed()) { nenacteno = false; web.loadUrl(ADRESA); } }
 
     private void pruvodce() { if (vidno && smiPolohu()) Pruvodce.spust(this); }
 
