@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=d2b550ab">
+<link rel="stylesheet" href="navigace-3d.css?v=1dcd0552">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -53,6 +53,8 @@
   <h3>Otáčení ikon</h3><div id="nToceni" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
   <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div></div>
+  <div id="nAplikace"><h3>Aplikace pro telefon</h3><p>Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.</p>
+    <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
   <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
 </div></div>
 <div class="okno" id="oOslava"><div>
@@ -1011,7 +1013,8 @@ function nastaveni(){
   vyberZ($('nToceni'),[['porad','Pořád'],['pohyb','Jen za chůze'],['ne','Vůbec']],nast('toceni')||'porad',function(v){nast('toceni',v);mapa.triggerRepaint();nastaveni();});
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
-  $('nPlocha').style.display=vApce?'none':'';
+  var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
+  $('nAplikace').style.display=android&&!window.NavigaceApp?'':'none';$('nPlocha').style.display=vApce||android?'none':'';
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';
   if(umi)vyberZ($('nOkenko'),[['ano','Ukazovat'],['ne','Ne']],NavigaceApp.okenkoStav()?'ano':'ne',function(v){NavigaceApp.okenko(v==='ano');setTimeout(nastaveni,300);});
   $('oPostava').classList.add('otevrene');
