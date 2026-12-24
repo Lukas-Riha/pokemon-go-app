@@ -1,7 +1,7 @@
 // Nahlédne do mapy v běžící aplikaci a ověří, že se kreslí po celém plátně.
 import { execSync } from "node:child_process";
 const sh = c => execSync(c).toString();
-const s = sh("adb shell cat /proc/net/unix").match(/webview_devtools_remote_\d+/)[0];
+const s = "webview_devtools_remote_" + sh("adb shell pidof cz.brno.navigace").trim();   // jiné aplikace mívají vlastní
 sh("adb forward tcp:9333 localabstract:" + s);
 const t = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(x => x.url.includes("/navigace/"));
 const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => w.onopen = r);

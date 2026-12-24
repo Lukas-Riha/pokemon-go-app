@@ -18,9 +18,16 @@ node ladeni.mjs; zkus "po zmenšení okna je mapa pořád vidět" $?
 adb shell wm size reset; sleep 5; node ladeni.mjs; zkus "i po návratu na celou obrazovku" $?
 adb exec-out screencap -p > snimky/cela.png
 adb shell input keyevent HOME; sleep 3
-jdi 49.2111 0.000036 12; A=$(ozn); echo "na sever, cíl je za zády: $A"; echo "$A" | grep -qE "[↘↓↙]"; zkus "cíl za zády: šipka ukazuje dozadu" $?
+# trasa k první zastávce odsud vede nejdřív na sever
+jdi 49.2111 0.000036 12; A=$(ozn); echo "na sever, po trase: $A"; echo "$A" | grep -qE "↖|↑|↗"; zkus "po trase: šipka ukazuje dopředu" $?
 adb exec-out screencap -p > snimky/smer-sever.png
-jdi 49.21153 -0.000036 14; A=$(ozn); echo "na jih, cíl je vepředu: $A"; echo "$A" | grep -qE "[↖↑↗]"; zkus "cíl před sebou: šipka ukazuje dopředu" $?
+jdi 49.21153 -0.000036 14; A=$(ozn); echo "na jih, proti trase: $A"; echo "$A" | grep -qE "↘|↓|↙"; zkus "proti trase: šipka ukazuje dozadu" $?
 adb exec-out screencap -p > snimky/smer-jih.png
+# opravdové rozdělení obrazovky (jen na ukázku, ne každý systém ho umí spustit příkazem)
+adb shell am start -n $B/.Mapa >/dev/null; sleep 5
+T=$(adb shell dumpsys activity activities | tr -d '\r' | grep -E "ActivityRecord.*$B/.Mapa" | head -1 | grep -oE " t[0-9]+" | tr -dc 0-9)
+adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
+adb shell dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage "$T" 0 | tail -3; sleep 7
+adb exec-out screencap -p > snimky/rozdeleno.png
 adb logcat -d -b crash > snimky/pady.log; ! grep -q "$B" snimky/pady.log; zkus "aplikace nespadla" $?
 exit $CHYB

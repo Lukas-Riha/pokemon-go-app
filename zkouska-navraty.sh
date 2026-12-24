@@ -8,7 +8,7 @@ nahore(){ adb shell dumpsys activity activities | tr -d '\r' | grep -E "topResum
 stav(){ echo "    proces: $(adb shell pidof $B)"; adb shell dumpsys activity services $B | tr -d '\r' | grep -E "ServiceRecord|isForeground|startRequested" | head -4; adb shell dumpsys activity activities | tr -d '\r' | grep -E "ResumedActivity|Hist .*$B" | head -4; adb logcat -d -b crash | tail -25; }
 cekej(){ for q in $(seq "$2"); do "$1" && return 0; sleep 1; done; return 1; }
 je(){ [ -n "$(ram)" ]; }; neni(){ [ -z "$(ram)" ]; }
-klepni(){ set -- $(ram); [ $# = 4 ] && adb shell input tap $((($1+$3)/2)) $(($2+40)); }
+klepni(){ sleep 1; set -- $(ram); [ $# = 4 ] && adb shell input tap $((($1+$3)/2)) $(($2+40)); }
 adb install -r out/navigace.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
 adb shell appops set $B SYSTEM_ALERT_WINDOW allow
