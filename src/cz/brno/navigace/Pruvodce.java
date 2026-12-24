@@ -15,7 +15,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.Icon;
-import android.hardware.GeomagneticField;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -43,7 +42,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private static final int CISLO = 1;
     private JSONObject trasa = new JSONObject();
     private Location tady;
-    private float natoceni = Float.NaN;     // kam míří telefon
+    private Smer kam = new Smer();
     private String ohlaseno = "", naposled = "";
     private long casOznameni;
     private boolean posloucham, vPopredi;
@@ -99,7 +98,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
     private void prestan() {
         if (okenko != null) okenko.schovej();
-        okenko = null; tady = null;
+        okenko = null; tady = null; kam = new Smer();
         if (!posloucham) return;
         posloucham = false;
         getSystemService(LocationManager.class).removeUpdates(this);
@@ -132,6 +131,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     @Override public void onLocationChanged(Location l) {
         if (!posloucham) return;
         tady = l;
+        kam.poloha(l);
         try {                                // stopa pro mapu, ať po návratu sedí ušlé kilometry
             if (l.getAccuracy() <= 40) {
                 JSONArray a = new JSONArray(pamet(this).getString("stopa", "[]"));
@@ -155,11 +155,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     @Override public void onProviderDisabled(String p) { }
 
     @Override public void onSensorChanged(SensorEvent e) {
-        float[] r = new float[9], o = new float[3];
-        SensorManager.getRotationMatrixFromVector(r, e.values);
-        SensorManager.getOrientation(r, o);
-        natoceni = (float) Math.toDegrees(o[0]);
-        if (tady != null) natoceni += new GeomagneticField((float) tady.getLatitude(), (float) tady.getLongitude(), (float) tady.getAltitude(), System.currentTimeMillis()).getDeclination();
+        kam.telefon(e.values);
         obnov(false);
         naOkenko();
     }
@@ -236,8 +232,8 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
         // telefon v ruce: podle toho, kam míří; v kapse nebo v autě: podle toho, kam se pohybuješ
         boolean vRuce = getSystemService(PowerManager.class).isInteractive() && tady.getSpeed() < 3;
-        float kam = tady.hasBearing() && tady.getSpeed() > 0.8f && (!vRuce || Float.isNaN(natoceni)) ? tady.getBearing() : natoceni;
-        if (!Float.isNaN(kam)) { uhel = (float) (((c[1] - kam) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
+        float mirim = tady.hasBearing() && tady.getSpeed() > 0.8f && !vRuce ? tady.getBearing() : kam.ted();
+        if (!Float.isNaN(mirim)) { uhel = (float) (((c[1] - mirim) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
         metry = vDosahu ? "V dosahu" : delka(c[0]);
         nadpis = metry + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));
     }

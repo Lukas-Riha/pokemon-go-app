@@ -92,8 +92,11 @@ public class Mapa extends Activity {
 
     private boolean smiPolohu() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
 
-    @Override protected void onResume() {
-        super.onResume();
+    @Override protected void onStart() { super.onStart(); ukaz(); }
+    @Override protected void onResume() { super.onResume(); ukaz(); }
+
+    private void ukaz() {
+        if (vidno) return;
         vidno = true;
         web.onResume();
         if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(true); else pruvodce();
@@ -101,11 +104,15 @@ public class Mapa extends Activity {
 
     private void pruvodce() { if (vidno && smiPolohu()) Pruvodce.spust(this); }
 
-    @Override protected void onPause() {
+    /** Na půl obrazovky je mapa vidět, i když se zrovna klepe do hry vedle: schová se, až opravdu zmizí. */
+    @Override protected void onPause() { if (!isInMultiWindowMode()) schovej(); super.onPause(); }
+    @Override protected void onStop() { schovej(); super.onStop(); }
+
+    private void schovej() {
+        if (!vidno) return;
         vidno = false;
         if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(false);
         web.onPause();
-        super.onPause();
     }
 
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
@@ -116,6 +123,7 @@ public class Mapa extends Activity {
     private class Most {
         private SharedPreferences pamet() { return Pruvodce.pamet(Mapa.this); }
         @JavascriptInterface public void trasa(String json) { if (!nase) return; pamet().edit().putString("trasa", json).apply(); runOnUiThread(Mapa.this::pruvodce); }
+        @JavascriptInterface public void oprava(double o) { if (nase && Math.abs(o) < 3600) Smer.oprava = (float) (o % 360); }
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
         @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }
