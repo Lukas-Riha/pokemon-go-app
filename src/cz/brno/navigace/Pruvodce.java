@@ -59,6 +59,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
 
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
     static boolean maTrasu(Context c) {
+        if (pamet(c).getBoolean("ukonceno", false)) return false;   // ukončená z oznámení, mapa o tom ještě neví
         try { return new JSONObject(pamet(c).getString("trasa", "{}")).getJSONArray("stanice").length() > 0; } catch (JSONException e) { return false; }
     }
 
@@ -80,7 +81,8 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         String co = i == null ? null : i.getAction();
         nacti();
         if (HOTOVO.equals(co)) hotovo();
-        if (VYPNOUT.equals(co) || dalsi() == null) { konec(); return START_NOT_STICKY; }
+        if (VYPNOUT.equals(co)) { pamet(this).edit().putBoolean("ukonceno", true).remove("trasa").apply(); trasa = new JSONObject(); }   // mapa si to po otevření převezme
+        if (dalsi() == null) { konec(); return START_NOT_STICKY; }
         if (i == null) obnovPoUkonceni();
         else if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
         else if (!doPopredi()) { konec(); return START_NOT_STICKY; }
@@ -108,13 +110,16 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
 
     /** Mapa se schovala nebo zase otevřela. */
     void mapaVidet(boolean ano) {
-        if (ano) prestan();
+        if (ano) { prestan(); if (!vPopredi) doPopredi(); }
         else { nacti(); naposled = ""; casOznameni = 0; if (dalsi() == null) { konec(); return; } poslouchej(); naOkenko(); }
         if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
     }
 
     private void nacti() { try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); } }
-    private void konec() { prestan(); if (vPopredi) stopForeground(STOP_FOREGROUND_REMOVE); vPopredi = false; ja = null; stopSelf(); }
+    /** Je okénko opravdu na displeji? */
+    boolean okenkoVidet() { return okenko != null && okenko.videt(); }
+
+    void konec() { prestan(); if (vPopredi) stopForeground(STOP_FOREGROUND_REMOVE); vPopredi = false; ja = null; stopSelf(); }
 
     /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
     private void prestan() {

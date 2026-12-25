@@ -24,6 +24,7 @@ for v in 1080x1030 1080x2400 1080x500 1080x1030; do adb shell wm size $v; sleep 
 adb exec-out screencap -p > snimky/pul.png
 node ladeni.mjs; zkus "po zmenšení okna je mapa pořád vidět" $?
 adb shell wm size reset; sleep 5; node ladeni.mjs; zkus "i po návratu na celou obrazovku" $?
+node strana.mjs spustit
 adb exec-out screencap -p > snimky/cela.png
 adb shell input keyevent HOME; sleep 3
 over "na sever" 49.2111 0.000036

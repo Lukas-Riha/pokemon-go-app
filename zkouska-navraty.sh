@@ -16,7 +16,7 @@ adb shell appops set $B SYSTEM_ALERT_WINDOW allow
 adb emu geo fix 16.60899 49.2111 >/dev/null; adb logcat -c; adb logcat -b crash -c
 adb shell am start -W -n $B/.Mapa
 for i in $(seq 25); do adb emu geo fix 16.60899 49.2111 >/dev/null; sleep 2; adb shell run-as $B true 2>/dev/null; done
-adb exec-out screencap -p > snimky/n0.png; P=$(adb shell pidof $B)
+node strana.mjs spustit; adb exec-out screencap -p > snimky/n0.png; P=$(adb shell pidof $B)
 for k in 1 2 3 4 5 6 7 8 9 10; do
   adb shell input keyevent HOME; cekej je 12; zkus "schování č. $k: okénko je vidět" $?
   adb exec-out screencap -p > snimky/n$k-schovano.png

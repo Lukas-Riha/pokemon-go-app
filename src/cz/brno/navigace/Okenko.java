@@ -157,6 +157,8 @@ class Okenko {
         if (!pridano) { wm.addView(koren, p); pridano = true; }
     }
 
+    boolean videt() { return pridano && koren.isAttachedToWindow(); }
+
     void schovej() {
         koren.removeCallbacks(sbal);
         if (zmena != null) zmena.cancel();

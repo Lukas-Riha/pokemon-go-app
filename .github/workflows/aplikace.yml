@@ -39,6 +39,8 @@ jobs:
           - {android: 36, test: zkouska-navraty}
           - {android: 34, test: zkouska-dvojice}
           - {android: 36, test: zkouska-dvojice}
+          - {android: 34, test: zkouska-okenko}
+          - {android: 36, test: zkouska-okenko}
           - {android: 34, test: zkouska-smer}
           - {android: 36, test: zkouska-smer}
     steps:

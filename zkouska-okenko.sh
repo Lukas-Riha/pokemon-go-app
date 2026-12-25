@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Okénko se musí ukázat pokaždé, když běží trasa, a nikdy, když neběží: hned po otevření, po ukončení aplikace, rychlé schování, celá trasa.
+set -uo pipefail
+mkdir -p snimky; B=cz.brno.navigace; CHYB=0
+zkus(){ if [ "$2" = 0 ]; then echo "OK   $1"; else echo "FAIL $1"; CHYB=1; adb shell run-as $B true 2>/dev/null; adb shell dumpsys activity services $B | tr -d '\r' | grep -E "ServiceRecord|isForeground" | head -4; fi; }
+ram(){ adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceOkenko}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1; }
+je(){ for q in $(seq 12); do [ -n "$(ram)" ] && return 0; sleep 1; done; return 1; }
+neni(){ sleep 6; [ -z "$(ram)" ]; }
+otevri(){ adb shell am start -W -n $B/.Mapa >/dev/null 2>&1; }
+domu(){ adb shell input keyevent HOME; }
+sluzba(){ adb shell dumpsys activity services $B | grep -q "$B/.Pruvodce"; }
+proc(){ node strana.mjs 'NavigaceApp.okenkoProc()'; }
+adb install -r out/navigace.apk
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
+adb shell appops set $B SYSTEM_ALERT_WINDOW allow
+adb emu geo fix 16.60899 49.2111 >/dev/null; adb logcat -b crash -c
+otevri; for i in $(seq 10); do adb emu geo fix 16.60899 49.2111 >/dev/null; sleep 2; done
+domu; neni; zkus "bez spuštěné trasy se okénko neukáže" $?; ! sluzba; zkus "a na pozadí nic neběží" $?
+otevri; sleep 3; proc | tee /dev/stderr | grep -q "nebyla spuštěná"; zkus "v nastavení je důvod" $?
+node strana.mjs spustit; zkus "trasa jde spustit" $?
+for k in 1 2 3 4 5 6; do otevri; sleep $((k%3)); domu; je; zkus "spuštěná trasa: schování č. $k ukáže okénko" $?; done
+adb exec-out screencap -p > snimky/o1.png
+for k in 1 2 3 4; do adb shell am force-stop $B; sleep 1; otevri; sleep $(((k-1)*2)); domu; je; zkus "schování $(((k-1)*2)) s po studeném startu ukáže okénko" $?; done
+otevri; sleep 8; proc
+adb shell input keyevent APP_SWITCH; sleep 1; domu; je; zkus "i přes poslední aplikace" $?
+otevri; sleep 4; adb shell input keyevent BACK; je; zkus "i tlačítkem zpět" $?
+otevri; sleep 4; node strana.mjs ukoncit; zkus "trasa jde ukončit" $?; adb exec-out screencap -p > snimky/o2-ukonceno.png
+domu; neni; zkus "po ukončení se okénko neukáže" $?; ! sluzba; zkus "a na pozadí po ní nic nezůstane" $?
+otevri; sleep 3; node strana.mjs spustit; domu; je; zkus "v ukončené trase jde pokračovat i s okénkem" $?
+# Ukončit přímo v oznámení (stejný příkaz, jaký posílá jeho tlačítko)
+adb root >/dev/null; sleep 4; adb wait-for-device; adb shell am startservice -n $B/.Pruvodce -a vypnout >/dev/null 2>&1; sleep 3
+[ -z "$(ram)" ]; zkus "Ukončit v oznámení schová okénko" $?
+otevri; sleep 4; [ "$(node strana.mjs 'document.body.classList.contains("bezi")')" = 'document.body.classList.contains("bezi") -> false' ]; zkus "a mapa ví, že je trasa ukončená" $?
+adb logcat -d -b crash > snimky/pady.log; ! grep -q "$B" snimky/pady.log; zkus "žádný pád" $?
+exit $CHYB

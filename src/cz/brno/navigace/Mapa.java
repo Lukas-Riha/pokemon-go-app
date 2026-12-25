@@ -14,6 +14,9 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.ViewGroup;
@@ -132,7 +135,11 @@ public class Mapa extends Activity {
     /** Bez signálu při spuštění: jakmile internet naskočí, mapa se načte sama. */
     private void znovu() { if (nenacteno && vidno && !isDestroyed()) { nenacteno = false; web.loadUrl(adresa); } }
 
-    private void pruvodce() { if (vidno && smiPolohu()) Pruvodce.spust(this); }
+    /** Průvodce běží jen se spuštěnou trasou. */
+    private void pruvodce() {
+        if (Pruvodce.ja != null && !Pruvodce.maTrasu(this)) Pruvodce.ja.konec();
+        else if (smiPolohu()) Pruvodce.spust(this);
+    }
 
     /** Na půl obrazovky je mapa vidět, i když se zrovna klepe do hry vedle: schová se, až opravdu zmizí. */
     @Override protected void onPause() { if (!isInMultiWindowMode()) schovej(); super.onPause(); }
@@ -141,8 +148,24 @@ public class Mapa extends Activity {
     private void schovej() {
         if (!vidno) return;
         vidno = false;
-        if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(false);
+        if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(false); else pruvodce();
         web.onPause();
+        hlidac.removeCallbacksAndMessages(null);
+        hlidac.postDelayed(() -> zkontrolujOkenko(3), 1200);
+    }
+
+    private final Handler hlidac = new Handler(Looper.getMainLooper());
+    /** Po schování musí být okénko vidět. Když není, zkusí se znovu a důvod si aplikace zapamatuje do Nastavení. */
+    private void zkontrolujOkenko(int zbyva) {
+        SharedPreferences p = Pruvodce.pamet(this);
+        if (vidno || !p.getBoolean("okenko", true) || !getSystemService(PowerManager.class).isInteractive()) return;
+        boolean trasa = Pruvodce.maTrasu(this), smi = Settings.canDrawOverlays(this);
+        if (trasa && smi && Pruvodce.ja != null && Pruvodce.ja.okenkoVidet()) { p.edit().remove("okenkoProc").apply(); return; }
+        String proc = !trasa ? "trasa nebyla spuštěná nebo už byla celá" : !smi ? "chybí povolení ukazovat se přes ostatní aplikace" : !smiPolohu() ? "chybí povolení k poloze" : Pruvodce.ja == null ? "telefon nepustil průvodce na pozadí" : "telefon okénko nevykreslil";
+        p.edit().putString("okenkoProc", new SimpleDateFormat("d. M. H:mm", Locale.ROOT).format(new Date()) + ", " + proc).apply();
+        if (!trasa || !smi || zbyva == 0) return;
+        if (Pruvodce.ja != null) { Pruvodce.ja.mapaVidet(true); Pruvodce.ja.mapaVidet(false); } else pruvodce();
+        hlidac.postDelayed(() -> zkontrolujOkenko(zbyva - 1), 2000);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
@@ -166,6 +189,13 @@ public class Mapa extends Activity {
         }
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
+        /** Ukončil někdo trasu tlačítkem v oznámení? */
+        @JavascriptInterface public boolean ukonceno() {
+            if (!nase || !pamet().getBoolean("ukonceno", false)) return false;
+            pamet().edit().remove("ukonceno").apply(); return true;
+        }
+        /** Kdy a proč se okénko po schování mapy neukázalo; prázdné = naposledy bylo v pořádku. */
+        @JavascriptInterface public String okenkoProc() { return nase ? pamet().getString("okenkoProc", "") : ""; }
         @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }
         /** Kdy a proč se aplikace naposledy zavřela, aniž by to někdo chtěl; prázdné = nic takového. */
         @JavascriptInterface public String vypnuti() {

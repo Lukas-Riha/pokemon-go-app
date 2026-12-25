@@ -16,7 +16,7 @@ adb install -r out/navigace.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $B android.permission.$p; done
 adb shell appops set $B SYSTEM_ALERT_WINDOW allow
 adb emu geo fix 16.60899 49.2111 >/dev/null; adb logcat -b crash -c
-ikona; for i in $(seq 15); do adb emu geo fix 16.60899 49.2111 >/dev/null; sleep 2; done
+ikona; for i in $(seq 15); do adb emu geo fix 16.60899 49.2111 >/dev/null; sleep 2; done; node strana.mjs spustit
 for k in 1 2 3 4 5 6; do
   adb shell input keyevent HOME; sleep 1
   [ $((k%2)) = 0 ] && { adb shell am force-stop $B; adb shell am force-stop $J; sleep 1; }   # každé druhé otevření je úplně od začátku
