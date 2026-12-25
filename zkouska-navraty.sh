@@ -27,7 +27,10 @@ done
 for k in 1 2 3; do
   adb shell input keyevent HOME; cekej je 12; zkus "okénko před otevřením z posledních aplikací č. $k" $?
   adb shell input keyevent APP_SWITCH; sleep 3; nahore; [ $? != 0 ]; zkus "poslední aplikace jsou otevřené" $?
-  adb shell input tap 540 1100; cekej nahore 10 && cekej neni 8; zkus "mapa jde otevřít z posledních aplikací č. $k" $?
+  adb shell input tap 540 1100
+  # napoprvé se poslední aplikace v emulátoru vykreslují pomalu a klepnutí se ztratí; zkusí se jednou znovu. Že by mapa sama zmizela, hlídá další řádek a číslo procesu.
+  cekej nahore 8 || { echo "    klepnutí se ztratilo, ještě jednou"; adb shell input keyevent HOME; sleep 2; adb shell input keyevent APP_SWITCH; sleep 5; adb shell input tap 540 1100; }
+  cekej nahore 10 && cekej neni 8; zkus "mapa jde otevřít z posledních aplikací č. $k" $?
   sleep 3; nahore; zkus "a zůstane otevřená" $?
 done
 adb exec-out screencap -p > snimky/posledni-otevreno.png

@@ -39,10 +39,9 @@ adb exec-out screencap -p > snimky/7-okenko-dalsi.png
 set -- $(ram); [ $((${4:-0}-${2:-0})) -le $((M+12)) ]; zkus "po Hotovo se okénko zase zmenší" $?
 adb shell input tap $((($1+$3)/2)) $(($2+40)); sleep 11; set -- $(ram); [ $((${4:-0}-${2:-0})) -le $((M+12)) ] && [ $# = 4 ]; zkus "nepoužité velké okénko se samo zmenší" $?
 # se zhasnutým displejem kompas neběží, po rozsvícení zase ano
-kompas(){ adb shell dumpsys sensorservice | tr -d '\r' | sed -n '/active connections/,/direct connections/p' | grep -c "$B"; }
+kompas(){ adb shell dumpsys sensorservice | tr -d '\r' | sed -nE '/(active|event) connections/,/direct connections/p' | grep -c "$B"; }
 K1=$(kompas); adb shell input keyevent 223; sleep 4; K2=$(kompas); adb shell input keyevent 224; sleep 2; adb shell wm dismiss-keyguard; sleep 3; K3=$(kompas); echo "kompas: svítí $K1, zhasnuto $K2, rozsvíceno $K3"
 [ "$K1" -gt 0 ] && [ "$K2" = 0 ] && [ "$K3" -gt 0 ]; zkus "zhasnutý telefon kompas nepoužívá" $?
-adb shell dumpsys sensorservice | tr -d '\r' | grep -nE "onnection|direct|$B|Registrations" | head -30
 dojdi 49.2098 16.60899 >/dev/null
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > snimky/2-oznameni.png
