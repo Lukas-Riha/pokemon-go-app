@@ -50,7 +50,7 @@
   <h2>Nastavení <button data-zavri>Zavřít</button></h2>
   <div id="nAplikace"><h3></h3><p></p>
     <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><p id="nKrizek">Prstem ho přesuneš, a když ho pustíš dole na křížku, zavře se celá navigace. Trasa zůstane rozdělaná.</p><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Displej</h3><div id="nDisplej" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
@@ -700,6 +700,8 @@ function posliAplikaci(){
 }
 function vezmiZAplikace(){                             // co jsi odškrtl v oznámení
   if(!window.NavigaceApp)return;
+  var z=NavigaceApp.pauza?NavigaceApp.pauza():0;       // jak dlouho byla navigace zavřená křížkem
+  if(z&&S.bezi&&S.zacatek){S.zacatek+=z;S.stopa=null;uloz();}
   try{JSON.parse(NavigaceApp.stopa()||'[]').forEach(function(x){ujdi([x[0],x[1]],x[2],x[3]);});JSON.parse(NavigaceApp.hotove()||'[]').forEach(function(id){if(S.poradi.indexOf(id)>=0)odskrtni(id);});if(NavigaceApp.ukonceno&&NavigaceApp.ukonceno()&&S.bezi)ukonci();}catch(e){}
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;vezmiZAplikace();if($('oPostava').classList.contains('otevrene'))nastaveni();});
@@ -717,12 +719,12 @@ function nastaveni(){
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
-  var stara=!!window.NavigaceApp&&!NavigaceApp.schovat;    // aplikace se sama neaktualizuje
+  var stara=!!window.NavigaceApp&&!NavigaceApp.pauza;    // aplikace se sama neaktualizuje
   $('nAplikace').style.display=stara||android&&!window.NavigaceApp?'':'none';
   $('nAplikace').children[0].textContent=stara?'Máš starší aplikaci':'Aplikace pro telefon';
-  $('nAplikace').children[1].textContent=stara?'Nová umí spolehlivěji ukázat malé okénko a schovat mapu tlačítkem. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
+  $('nAplikace').children[1].textContent=stara?'Nová umí zavřít celou navigaci, když malé okénko přetáhneš dolů na křížek. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
   $('bAplikace').textContent=stara?'Stáhnout novou verzi':'Stáhnout aplikaci';$('nPlocha').style.display=vApce||android?'none':'';
-  var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
+  var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('nKrizek').style.display=umi&&NavigaceApp.pauza?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
   // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
   var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
   var proc=umi&&NavigaceApp.okenkoProc?NavigaceApp.okenkoProc():'';$('nOkenkoProc').textContent=proc?'Naposledy se neukázalo: '+proc:'';
@@ -740,7 +742,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='5de0cb10';                                   // otisk doplní nahrávání
+var VERZE='a76a45c3';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
