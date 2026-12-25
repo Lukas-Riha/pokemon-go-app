@@ -159,6 +159,11 @@ public class Mapa extends Activity {
         private SharedPreferences pamet() { return Pruvodce.pamet(Mapa.this); }
         @JavascriptInterface public void trasa(String json) { if (!nase) return; pamet().edit().putString("trasa", json).apply(); runOnUiThread(Mapa.this::pruvodce); }
         @JavascriptInterface public void oprava(double o) { if (nase && Math.abs(o) < 3600) Smer.oprava = (float) (o % 360); }
+        /** Má displej při otevřené mapě svítit pořád, nebo zhasnout jako jindy? */
+        @JavascriptInterface public void displej(boolean sviti) {
+            if (!nase) return;
+            runOnUiThread(() -> { if (sviti) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+        }
         @JavascriptInterface public String hotove() { return vyber("hotove"); }
         @JavascriptInterface public String stopa() { return vyber("stopa"); }
         @JavascriptInterface public boolean okenkoStav() { return Okenko.chce(Mapa.this); }

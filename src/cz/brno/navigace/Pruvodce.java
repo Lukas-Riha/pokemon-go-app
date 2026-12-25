@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
@@ -48,7 +50,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private Smer kam = new Smer();
     private String ohlaseno = "", naposled = "";
     private long casOznameni;
-    private boolean posloucham, vPopredi;
+    private boolean posloucham, vPopredi, otoceno;
+    private final BroadcastReceiver displej = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { senzory(); obnov(true); naOkenko(); }
+    };
     private Okenko okenko;
     private final Map<String, Bitmap> obrazky = new HashMap<>();
 
@@ -117,6 +122,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         okenko = null; tady = null; kam = new Smer();
         if (!posloucham) return;
         posloucham = false;
+        unregisterReceiver(displej);
         getSystemService(LocationManager.class).removeUpdates(this);
         getSystemService(SensorManager.class).unregisterListener(this);
     }
@@ -124,18 +130,28 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private void poslouchej() {
         if (posloucham) return;
         posloucham = true;
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_SCREEN_OFF); registerReceiver(displej, f);
+        senzory();
+        if (!posloucham) return;
+        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)));
+        obnov(true);
+    }
+
+    /** Se zhasnutým displejem stačí poloha po pěti vteřinách (kvůli zavibrování) a kompas není potřeba vůbec: šetří to baterii. */
+    private void senzory() {
+        boolean sviti = getSystemService(PowerManager.class).isInteractive();
+        long po = sviti ? 2000 : 5000;
         LocationManager lm = getSystemService(LocationManager.class);
         try {
             if (tady == null) tady = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER))   // bez vyžádané přesnosti by poloha chodila jen občas
-                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(2000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(3).build(), getMainExecutor(), this);
-            else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 3, this);
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(po).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(3).build(), getMainExecutor(), this);
+            else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, po, 3, this);
         } catch (SecurityException e) { konec(); return; }
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (s != null) sm.registerListener(this, s, Okenko.chce(this) ? 100000 : 500000);
-        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)));
-        obnov(true);
+        sm.unregisterListener(this);
+        if (sviti && s != null) sm.registerListener(this, s, Okenko.chce(this) ? 200000 : 500000);
     }
 
     @Override public void onDestroy() {
@@ -171,9 +187,8 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     @Override public void onProviderDisabled(String p) { }
 
     @Override public void onSensorChanged(SensorEvent e) {
-        kam.telefon(e.values);
-        obnov(false);
-        naOkenko();
+        if (kam.telefon(e.values)) { otoceno = true; naOkenko(); }   // dokud se směr nezmění, není co překreslovat
+        if (otoceno && SystemClock.elapsedRealtime() - casOznameni >= 2500) { otoceno = false; obnov(false); }
     }
     @Override public void onAccuracyChanged(Sensor s, int p) { }
 
