@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=9c83b5e5">
+<link rel="stylesheet" href="navigace-3d.css?v=42db8aa1">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -1076,9 +1076,12 @@ function ukazBod(id){
   else tl('Vyřadit z trasy',function(){zmena(function(){S.poradi.splice(v,1);});});
   tl('Posunout na mapě',function(){zacniPosun(b.id);});
   if(v>=0&&b.t!=='t')tl('Začít trasu odsud',function(){nabidniOdsud(b.id);});
+  if(v>=0)tl('Ukázat v pořadí',function(){otevriPoradi(b.id);});
+  else tl('Zařadit a ukázat v pořadí',function(){zarad(b.id);otevriPoradi(b.id);});
   if(b.t==='c')tl('Smazat bod',function(){zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==b.id;});S.vlastni=S.vlastni.filter(function(x){return x.id!==b.id;});});});
   $('oBod').classList.add('otevrene');
 }
+window.__ukazBod=ukazBod;
 $('oBod').addEventListener('click',function(e){if(e.target===this)this.classList.remove('otevrene');});
 
 function kresli(){
@@ -1202,12 +1205,18 @@ $('bOdsudStejne').onclick=function(){zacniOdsud(false);};
 $('bOdsudObracene').onclick=function(){zacniOdsud(true);};
 
 /* ---------- seznam s přetahováním ---------- */
+var ukazany=null;                                       // zastávka otevřená z mapy: v seznamu svítí, dokud se nezavře
+function otevriPoradi(id){
+  ukazany=id;$('oSeznam').classList.add('otevrene');seznam();
+  var ul=$('seznam'),li=ul.querySelector('.ukazany');
+  ul.scrollTop=0;if(li)ul.scrollTop=li.getBoundingClientRect().top-ul.getBoundingClientRect().top-(ul.clientHeight-li.offsetHeight)/2;
+}
 function seznam(){
   var ul=$('seznam'),kde=ul.scrollTop;ul.textContent='';
   var soucet=0;
   S.poradi.forEach(function(id,i){
     var usek=i?TRASA.useky[i-1].m:poloha?delka:0;soucet+=usek;
-    var b=BODY[id],li=document.createElement('li');li.dataset.id=id;
+    var b=BODY[id],li=document.createElement('li');li.dataset.id=id;if(id===ukazany)li.className='ukazany';
     li.innerHTML='<span class="uchop">≡</span><span class="jm"></span><button data-a="hned">Hned</button><button data-a="nahoru">▲</button><button data-a="dolu">▼</button><button data-a="pryc">✕</button>';
     var jm=li.querySelector('.jm');jm.textContent=(i+1)+'. '+nazev(b);
     if(i||poloha){var s=document.createElement('small');s.textContent=(i?'+ ':'')+Math.round(usek/10)*10+' m'+(i?' · celkem '+km(soucet)+' km':' od tebe');jm.appendChild(s);}
@@ -1215,6 +1224,7 @@ function seznam(){
     ul.appendChild(li);
   });
   ul.scrollTop=kde;
+  var u=ul.querySelector('.ukazany');if(u)u.scrollIntoView({block:'nearest'});   // při posouvání šipkami neuteče z očí
 }
 $('seznam').addEventListener('click',function(ev){
   var jm=ev.target.closest('.jm');
@@ -1491,7 +1501,7 @@ $('b3d').onclick=function(){
 };
 tlacitkoKompas();tlacitko3d();
 $('bMapa').onclick=function(){nast('svetlo',faze==='noc'?'den':'noc');podklad();};
-$('bSeznam').onclick=function(){$('oSeznam').classList.add('otevrene');seznam();$('seznam').scrollTop=0;};
+$('bSeznam').onclick=function(){otevriPoradi(null);};
 $('bVlozit').onclick=function(){$('chyba').textContent='';$('oVlozit').classList.add('otevrene');zeSchranky(true);};
 $('bSchranka').onclick=function(){zeSchranky(false);};
 $('bHned').onclick=function(){pridej(0);};

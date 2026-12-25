@@ -194,7 +194,8 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
 .bod.foto img{filter:none}
 .bod i{background:#173c42;color:white;border:2px solid white}
 #trasy li.ted .jm,#cloud a{color:var(--accent)}
-#seznam li.tazeny{background:var(--well)}
+#seznam li.tazeny,#seznam li.ukazany{background:var(--well)}
+#seznam li.ukazany{box-shadow:inset 4px 0 0 var(--zelena);border-radius:10px;scroll-margin:100px 0}
 
 /* Půl obrazovky: karta je jeden řádek, zbytek se ukáže vytažením. */
 @media (max-height:540px){
