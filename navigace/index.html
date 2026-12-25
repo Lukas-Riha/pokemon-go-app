@@ -51,7 +51,7 @@
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Displej</h3><div id="nDisplej" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
   <div id="nAplikace"><h3>Aplikace pro telefon</h3><p>Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.</p>
     <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
   <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
@@ -718,13 +718,17 @@ function nastaveni(){
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
   $('nAplikace').style.display=android&&!window.NavigaceApp?'':'none';$('nPlocha').style.display=vApce||android?'none':'';
-  var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';
+  var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
   // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
   var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
   var proc=umi&&NavigaceApp.okenkoProc?NavigaceApp.okenkoProc():'';$('nOkenkoProc').textContent=proc?'Naposledy se neukázalo: '+proc:'';
   if(umi)vyberZ($('nOkenko'),[['ano','Ukazovat'],['ne','Ne']],NavigaceApp.okenkoStav()?'ano':'ne',function(v){NavigaceApp.okenko(v==='ano');setTimeout(nastaveni,300);});
   $('oPostava').classList.add('otevrene');
 }
+$('bSchovat').onclick=function(){
+  if(!S.bezi||!S.poradi.length){hlaska(S.poradi.length?'Nejdřív spusť trasu, okénko pak má co ukazovat.':'Trasa je celá, okénko už nemá co ukazovat.');return;}
+  $('oPostava').classList.remove('otevrene');NavigaceApp.schovat();
+};
 $('bPostava').onclick=function(){karta(false);nastaveni();};
 $('bPlocha').onclick=function(){
   if(instalace){instalace.prompt();instalace=null;}else hlaska('V nabídce prohlížeče ⋮ vyber „Přidat na plochu“.');
