@@ -1,7 +1,9 @@
 // Stránka vždy napřed ze sítě (ať je trasa čerstvá), knihovny, obrázky a mapa z paměti telefonu.
-var PAMET="navigace-3d-1",DLAZDICE="navigace-3d-mapa-1";
+var PAMET="navigace-2",DLAZDICE="navigace-3d-mapa-1";
 self.addEventListener("install",function(){self.skipWaiting();});
-self.addEventListener("activate",function(e){e.waitUntil(self.clients.claim());});
+self.addEventListener("activate",function(e){                 // stará paměť plná 3D modelů jen zabírá místo
+  e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return /^navigace/.test(x)&&x!==PAMET&&x!==DLAZDICE;}).map(function(x){return caches.delete(x);}));}).then(function(){return self.clients.claim();}));
+});
 self.addEventListener("fetch",function(e){
   var u=new URL(e.request.url);if(e.request.method!=="GET")return;
   var nase=u.hostname===self.location.hostname&&/\/navigace(-3d)?\//.test(u.pathname),mapa=u.hostname==="tiles.openfreemap.org"&&/\.pbf$/.test(u.pathname);

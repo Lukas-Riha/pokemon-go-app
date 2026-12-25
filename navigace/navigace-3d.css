@@ -1,4 +1,4 @@
-/* VZHLED 3D navigace. Barvy mapy a 3D modely jsou v navigace-3d-vzhled.js. */
+/* VZHLED navigace. Barvy mapy jsou v navigace-3d-vzhled.js. */
   :root{--plocha:#101e32;--plocha2:#203450;--cara:#435976;--text:#fff;--tlum:#c5d5e9;--zelena:#63f1c0;--karta:210px}
   html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:var(--plocha);color:var(--text);overscroll-behavior:none;overflow:hidden}
   button,input{font:inherit;color:inherit}
@@ -30,7 +30,7 @@
   #potom{display:flex;align-items:center;gap:5px;flex:none;margin:-4px 0}
   #potom svg{width:15px;height:11px;fill:none;stroke:var(--tlum);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #potom:empty{display:none}
-  #potom .bod,#potom .bod.foto{width:26px;height:26px;border-width:1px;font-size:11px;flex:none}#potom .bod img,#potom .bod.foto img{width:24px;height:24px}#potom .bod i{display:none}
+  #potom .bod{width:26px;height:26px;border-width:1px;font-size:11px;flex:none}#potom .bod img{width:24px;height:24px}#potom .bod i{display:none}
   #sipka{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--plocha2);font-size:30px;line-height:1}
   #sipka:empty{visibility:hidden}
   #sipka svg{width:30px;height:30px;fill:var(--zelena);stroke:none}
@@ -46,9 +46,6 @@
   #karta.vic #vic{display:block}
   #volby{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   #volby button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;padding:11px 2px;white-space:nowrap}
-  #postavy{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  #postavy button{display:grid;justify-items:center;gap:4px;font-size:12px;padding:8px 2px}
-  #postavy b{font-size:32px;line-height:1.2;font-weight:400}
   .okno h3{font-size:14px;font-weight:600;color:var(--tlum);margin:16px 0 8px}
   .okno h2+h3{margin-top:4px}
   .prepinac{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
@@ -82,9 +79,6 @@
   .bod{width:52px;height:52px;font-size:24px}
   .bod img{width:40px;height:40px;object-fit:contain}
   .bod-m{border-color:#c81e3a}.bod-i{border-color:#0284c7}.bod-t{background:#f97316;border-color:#fff}.bod-c{background:#facc15;border-color:#111;color:#111}.bod-c.sp{background:#fff}
-  .bod.foto{background:none;border:0;width:64px;height:64px;box-shadow:none}
-  .bod.foto img{width:100%;height:100%;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
-  .maly .bod.foto{width:44px;height:44px}.maly .bod.foto img{width:44px;height:44px}
   .bod i{position:absolute;right:-7px;bottom:-5px;background:#111;color:#fff;font:700 12px/1 system-ui;padding:4px 5px;border-radius:9px}
   .maly .bod{width:36px;height:36px;font-size:17px;border-width:2px;flex:none}.maly .bod img{width:28px;height:28px}.maly .bod i{display:none}
   .ja{width:44px;height:44px;display:grid;place-items:center}
@@ -152,7 +146,6 @@
   #hotovo.blizko{box-shadow:0 3px 16px #36ffb632}
   #akce #hotovo.blizko{color:#052e2a}
   #oPostava button.on{background:#93f6d7;color:#092f34;border-color:#bdffec;box-shadow:0 2px 12px #39eabd20}
-  #postavy button{font-size:13px}
   .okno h3{color:#e0ebfc;font-weight:700}
   .okno h2 button{font-weight:600}
   #oOslava>div{background:radial-gradient(ellipse at top left,#185653,transparent 65%),var(--plocha)}
@@ -188,7 +181,7 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
 .okno h3{color:var(--sub)}
 .okno h2{color:var(--ink);padding-bottom:8px;border-bottom:1px solid var(--edge)}
 .okno input[type=text],.okno input[type=number]{background:var(--well);color:var(--ink)}
-#postavy,#volby{gap:5px}
+#volby{gap:5px}
 #oPostava button.on,.okno button.on{background:var(--action);color:var(--action-text);border-color:var(--action);box-shadow:none}
 #oOslava>div{background:var(--paper)}
 #oOslava h2,#oslavaCisla b{color:var(--accent)}
@@ -196,7 +189,6 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
 #oslavaDruhy{gap:6px;margin-top:10px}
 #oslavaDruhy>div{padding:8px 2px}
 #oslavaDruhy .bod{box-shadow:none}
-.bod.foto img{filter:none}
 .bod i{background:#173c42;color:white;border:2px solid white}
 #trasy li.ted .jm,#cloud a{color:var(--accent)}
 #seznam li.tazeny,#seznam li.ukazany{background:var(--well)}
@@ -212,12 +204,12 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
   #tahlo{height:26px;margin:-6px 0 -5px}
   #tahlo::before{width:36px;height:4px}
   #nahore{height:46px;gap:11px}
-  #cilIkona .bod,#cilIkona .bod.foto{width:42px;height:42px}#cilIkona .bod img{width:32px;height:32px}#cilIkona .bod.foto img{width:42px;height:42px}
+  #cilIkona .bod{width:42px;height:42px}#cilIkona .bod img{width:32px;height:32px}
   #cilIkona{width:44px;height:44px}
   #profil{display:none}                                /* na půl obrazovky má přednost seznam */
   #cilNazev{font-size:12px;line-height:14px}
   #radekNazev{gap:5px}#potom{gap:3px}#potom svg{width:12px}
-  #potom .bod,#potom .bod.foto{width:22px;height:22px}#potom .bod img,#potom .bod.foto img{width:20px;height:20px}
+  #potom .bod{width:22px;height:22px}#potom .bod img{width:20px;height:20px}
   #cilKde b{font-size:23px}#cilKde span{font-size:12px}
   #sipka,body.autem #sipka{width:44px;height:44px;font-size:28px}#sipka svg{width:24px;height:24px}
   body.autem #cilKde b{font-size:28px}
