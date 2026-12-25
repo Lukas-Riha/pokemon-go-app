@@ -25,6 +25,20 @@ otevri; sleep 8; proc
 adb shell input keyevent APP_SWITCH; sleep 1; domu; je; zkus "i přes poslední aplikace" $?
 otevri; sleep 4; adb shell input keyevent BACK; je; zkus "i tlačítkem zpět" $?
 otevri; sleep 4; node strana.mjs 'NavigaceApp.okenko(false),document.getElementById("bPostava").click(),document.getElementById("bSchovat").click(),1'; je; zkus "tlačítko v Nastavení mapu schová a okénko ukáže, i když bylo vypnuté" $?
+# přetažení dolů na křížek zavře celou navigaci, trasa zůstane rozdělaná
+stred(){ set -- $(ram | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$((($1+$3)/2)) $((($2+$4)/2))"; }
+krizek(){ set -- $(adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceKrizek}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$((($1+$3)/2)) $((($2+$4)/2))"; }
+prst(){ adb shell input motionevent "$@"; }
+[ -z "$(krizek)" ]; zkus "křížek není vidět, dokud se okénko nepřetahuje" $?
+S1=$(stred); prst DOWN $S1; prst MOVE 540 900; prst MOVE 540 1000; sleep 1; K=$(krizek); echo "okénko $S1, křížek $K"; [ -n "$K" ]; zkus "při přetahování se dole ukáže křížek" $?
+adb exec-out screencap -p > snimky/o3-krizek.png
+prst UP 540 1000; sleep 1; [ -z "$(krizek)" ] && [ -n "$(ram)" ]; zkus "puštění jinde nic nezavře a křížek zmizí" $?
+prst DOWN $(stred); prst MOVE 540 1300; prst MOVE ${K:-540 2100}; prst MOVE ${K:-540 2100}; sleep 1; adb exec-out screencap -p > snimky/o4-nad-krizkem.png; prst UP ${K:-540 2100}
+sleep 6; [ -z "$(ram)" ] && [ -z "$(krizek)" ]; zkus "puštění na křížku schová okénko" $?; ! sluzba; zkus "a zavře i navigaci na pozadí" $?
+! adb shell dumpsys activity activities | grep -q "$B/.Mapa"; zkus "mapa zmizí i z posledních aplikací" $?
+! adb shell dumpsys notification --noredact | grep -q "NotificationRecord.*pkg=$B"; zkus "a zmizí i oznámení" $?
+otevri; sleep 4; [ "$(node strana.mjs 'document.body.classList.contains("bezi")')" = 'document.body.classList.contains("bezi") -> true' ]; zkus "po otevření je trasa pořád rozdělaná" $?
+domu; je; zkus "a okénko se po schování zase ukáže" $?
 otevri; sleep 4; node strana.mjs ukoncit; zkus "trasa jde ukončit" $?; adb exec-out screencap -p > snimky/o2-ukonceno.png
 domu; neni; zkus "po ukončení se okénko neukáže" $?; ! sluzba; zkus "a na pozadí po ní nic nezůstane" $?
 otevri; sleep 3; node strana.mjs spustit; domu; je; zkus "v ukončené trase jde pokračovat i s okénkem" $?

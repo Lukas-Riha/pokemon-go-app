@@ -1,5 +1,6 @@
 package cz.brno.navigace;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -121,6 +122,13 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
 
     void konec() { prestan(); if (vPopredi) stopForeground(STOP_FOREGROUND_REMOVE); vPopredi = false; ja = null; stopSelf(); }
 
+    /** Okénko přetažené na křížek: zavře se všechno i s mapou. Trasa zůstane rozdělaná a po otevření pokračuje. */
+    private void zavri() {
+        pamet(this).edit().putLong("zavreno", System.currentTimeMillis()).apply();
+        konec();
+        for (ActivityManager.AppTask t : getSystemService(ActivityManager.class).getAppTasks()) t.finishAndRemoveTask();
+    }
+
     /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
     private void prestan() {
         if (okenko != null) okenko.schovej();
@@ -138,7 +146,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_SCREEN_OFF); registerReceiver(displej, f);
         senzory();
         if (!posloucham) return;
-        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)));
+        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)), this::zavri);
         obnov(true);
     }
 

@@ -49,6 +49,7 @@ public class Mapa extends Activity {
     @Override protected void onCreate(Bundle stav) {
         super.onCreate(stav);
         if (stav != null) adresa = stav.getString("adresa", ADRESA);
+        else if (Pruvodce.pamet(this).contains("zavreno")) adresa = Pruvodce.pamet(this).getString("adresa", ADRESA);   // po zavření křížkem se vrátí ke stejné trase
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.HARDWARE.contains("ranchu")) WebView.setWebContentsDebuggingEnabled(true);   // jen v emulátoru, kvůli zkoušce
         novaMapa();
@@ -127,6 +128,8 @@ public class Mapa extends Activity {
     private void ukaz() {
         if (vidno) return;
         vidno = true;
+        SharedPreferences p = Pruvodce.pamet(this);
+        if (p.contains("zavreno")) p.edit().putLong("pauza", p.getLong("pauza", 0) + Math.max(0, System.currentTimeMillis() - p.getLong("zavreno", 0))).remove("zavreno").apply();
         web.onResume();
         znovu();
         if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(true); else pruvodce();
@@ -137,6 +140,7 @@ public class Mapa extends Activity {
 
     /** Průvodce běží jen se spuštěnou trasou. */
     private void pruvodce() {
+        if (Pruvodce.pamet(this).contains("zavreno")) return;   // právě se zavírá, nesmí se zase rozběhnout
         if (Pruvodce.ja != null && !Pruvodce.maTrasu(this)) Pruvodce.ja.konec();
         else if (smiPolohu()) Pruvodce.spust(this);
     }
@@ -148,6 +152,7 @@ public class Mapa extends Activity {
     private void schovej() {
         if (!vidno) return;
         vidno = false;
+        Pruvodce.pamet(this).edit().putString("adresa", kdeJe()).apply();
         if (Pruvodce.ja != null) Pruvodce.ja.mapaVidet(false); else pruvodce();
         web.onPause();
         hlidac.removeCallbacksAndMessages(null);
@@ -158,7 +163,7 @@ public class Mapa extends Activity {
     /** Po schování musí být okénko vidět. Když není, zkusí se znovu a důvod si aplikace zapamatuje do Nastavení. */
     private void zkontrolujOkenko(int zbyva) {
         SharedPreferences p = Pruvodce.pamet(this);
-        if (vidno || !p.getBoolean("okenko", true) || !getSystemService(PowerManager.class).isInteractive()) return;
+        if (vidno || p.contains("zavreno") || !p.getBoolean("okenko", true) || !getSystemService(PowerManager.class).isInteractive()) return;
         boolean trasa = Pruvodce.maTrasu(this), smi = Settings.canDrawOverlays(this);
         if (trasa && smi && Pruvodce.ja != null && Pruvodce.ja.okenkoVidet()) { p.edit().remove("okenkoProc").apply(); return; }
         String proc = !trasa ? "trasa nebyla spuštěná nebo už byla celá" : !smi ? "chybí povolení ukazovat se přes ostatní aplikace" : !smiPolohu() ? "chybí povolení k poloze" : Pruvodce.ja == null ? "telefon nepustil průvodce na pozadí" : "telefon okénko nevykreslil";
@@ -170,10 +175,12 @@ public class Mapa extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
-        String u = web.getUrl(); b.putString("adresa", u != null && jeNase(Uri.parse(u)) ? u : adresa);
+        b.putString("adresa", kdeJe());
     }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    private String kdeJe() { String u = web.getUrl(); return u != null && jeNase(Uri.parse(u)) ? u : adresa; }
+
+    @Override protected void onDestroy() { hlidac.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
 
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else if (!isInMultiWindowMode()) moveTaskToBack(true); }   // na půl obrazovky by tím navigace zmizela
 
@@ -193,6 +200,12 @@ public class Mapa extends Activity {
         @JavascriptInterface public boolean ukonceno() {
             if (!nase || !pamet().getBoolean("ukonceno", false)) return false;
             pamet().edit().remove("ukonceno").apply(); return true;
+        }
+        /** Kolik milisekund byla navigace zavřená křížkem; do času trasy se nepočítají. */
+        @JavascriptInterface public double pauza() {
+            if (!nase) return 0;
+            long m = pamet().getLong("pauza", 0);
+            pamet().edit().remove("pauza").apply(); return m;
         }
         /** Kdy a proč se okénko po schování mapy neukázalo; prázdné = naposledy bylo v pořádku. */
         @JavascriptInterface public String okenkoProc() { return nase ? pamet().getString("okenkoProc", "") : ""; }

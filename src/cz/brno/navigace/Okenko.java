@@ -13,17 +13,19 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Klepnutím se zvětší a nabídne Hotovo, dalším klepnutím otevře mapu. */
+/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Klepnutím se zvětší a nabídne Hotovo, dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
 class Okenko {
-    private static final int PODKLAD = 0xF2172B36, HRANA = 0xFF4E8B7C, SVETLA = 0xFF97F0D0;
+    private static final int PODKLAD = 0xF2172B36, HRANA = 0xFF4E8B7C, SVETLA = 0xFF97F0D0, CERVENA = 0xFFD63A45;
     private final Context c;
     private final WindowManager wm;
     private final WindowManager.LayoutParams p;
@@ -37,6 +39,9 @@ class Okenko {
     private Udaje udaje;
     private float mira = 1;
     private ValueAnimator zmena;
+    private final FrameLayout krizek;        // cíl pro zavření, vidět je jen při přetahování
+    private final TextView kolecko;
+    private boolean krizekPridan, nadKrizkem;
 
     /** Co se má ukázat. uhel: kam jít vzhledem k telefonu, NaN = nevím */
     static class Udaje { Bitmap obr, obrPotom; String nazev, kratce, metry, potom, potomKratce, postup; float uhel; boolean blizko; }
@@ -44,7 +49,7 @@ class Okenko {
     static boolean chce(Context c) { return Pruvodce.pamet(c).getBoolean("okenko", true) && Settings.canDrawOverlays(c); }
 
     @SuppressLint("ClickableViewAccessibility")
-    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo) {
+    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo, Runnable poZavreni) {
         this.c = c;
         wm = c.getSystemService(WindowManager.class);
         koren = new LinearLayout(c); koren.setOrientation(LinearLayout.VERTICAL);
@@ -69,6 +74,8 @@ class Okenko {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT; p.setTitle("NavigaceOkenko");
         p.x = Pruvodce.pamet(c).getInt("okenkoX", dp(10)); p.y = Pruvodce.pamet(c).getInt("okenkoY", dp(120));
+        krizek = new FrameLayout(c); kolecko = text(0xFFFFFFFF, true); kolecko.setText("✕"); kolecko.setGravity(Gravity.CENTER); kolecko.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
+        krizek.addView(kolecko, new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER));
         koren.setOnTouchListener(new View.OnTouchListener() {
             float x0, y0; int px, py; boolean tah;
             @Override public boolean onTouch(View v, MotionEvent e) {
@@ -76,15 +83,19 @@ class Okenko {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); px = p.x; py = p.y; tah = false; break;
                     case MotionEvent.ACTION_MOVE:
-                        if (!tah && Math.hypot(dx, dy) > ViewConfiguration.get(c).getScaledTouchSlop()) tah = true;
-                        if (tah) { pretazeno = true; p.x = px + (int) dx; p.y = py + (int) dy; srovnej(); }
+                        if (!tah && Math.hypot(dx, dy) > ViewConfiguration.get(c).getScaledTouchSlop()) { tah = true; ukazKrizek(); }
+                        if (tah) { pretazeno = true; p.x = px + (int) dx; p.y = py + (int) dy; srovnej(); mirim(e.getRawX(), e.getRawY()); }
                         break;
                     case MotionEvent.ACTION_UP:
-                        if (tah) Pruvodce.pamet(c).edit().putInt("okenkoX", p.x).putInt("okenkoY", p.y).apply();
+                        boolean zavrit = nadKrizkem;
+                        schovejKrizek();
+                        if (zavrit) koren.post(poZavreni);
+                        else if (tah) Pruvodce.pamet(c).edit().putInt("okenkoX", p.x).putInt("okenkoY", p.y).apply();
                         else if (e.getEventTime() - e.getDownTime() >= 400) break;
                         else if (!velke) zvetsi(true);
                         else c.startActivity(new Intent(c, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                         break;
+                    case MotionEvent.ACTION_CANCEL: schovejKrizek(); break;
                     default: break;
                 }
                 return true;
@@ -92,6 +103,34 @@ class Okenko {
         });
         koren.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) koren.post(this::srovnej); });
         rozmery();
+    }
+
+    private void ukazKrizek() {
+        if (krizekPridan) return;
+        WindowManager.LayoutParams k = new WindowManager.LayoutParams(dp(100), dp(100), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+        k.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; k.y = dp(36); k.setTitle("NavigaceKrizek");
+        nadKrizkem = true; nad(false);
+        wm.addView(krizek, k); krizekPridan = true;
+    }
+    private void schovejKrizek() {
+        nadKrizkem = false;
+        if (krizekPridan) wm.removeView(krizek);
+        krizekPridan = false;
+    }
+    /** Rozhoduje prst, ne okénko: to je širší než křížek a zavřelo by se i při pouhém odložení dolů. */
+    private void mirim(float x, float y) {
+        if (!krizekPridan || krizek.getWidth() == 0) return;
+        int[] kde = new int[2]; krizek.getLocationOnScreen(kde);
+        nad(Math.hypot(x - kde[0] - krizek.getWidth() / 2f, y - kde[1] - krizek.getHeight() / 2f) < dp(62));
+    }
+    private void nad(boolean ano) {
+        if (ano == nadKrizkem) return;
+        nadKrizkem = ano;
+        GradientDrawable k = new GradientDrawable(); k.setShape(GradientDrawable.OVAL); k.setColor(ano ? CERVENA : PODKLAD); k.setStroke(dp(2), ano ? 0xFFFFFFFF : HRANA);
+        kolecko.setBackground(k); kolecko.setScaleX(ano ? 1.35f : 1); kolecko.setScaleY(ano ? 1.35f : 1);
+        koren.setAlpha(ano ? .55f : 1);
+        if (ano) koren.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     }
 
     private TextView text(int barva, boolean tucne) {
@@ -161,6 +200,7 @@ class Okenko {
 
     void schovej() {
         koren.removeCallbacks(sbal);
+        schovejKrizek();
         if (zmena != null) zmena.cancel();
         if (pridano) wm.removeView(koren);
         pridano = false;
