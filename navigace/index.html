@@ -117,8 +117,8 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="https://unpkg.com/three@0.159.0/build/three.min.js" integrity="sha256-exxddbKNneFQQuKzdPg1ZtjHFGaXr4/etFWLD7UopYU=" crossorigin=""></script>
 <script type="importmap">{"imports":{"three":"data:text/javascript,const T=window.THREE;export const {AnimationClip,Bone,Box3,BufferAttribute,BufferGeometry,ClampToEdgeWrapping,Color,ColorManagement,DirectionalLight,DoubleSide,FileLoader,Float32BufferAttribute,FrontSide,Group,ImageBitmapLoader,InstancedBufferAttribute,InstancedMesh,InterleavedBuffer,InterleavedBufferAttribute,Interpolant,InterpolateDiscrete,InterpolateLinear,Line,LineBasicMaterial,LineLoop,LineSegments,LinearFilter,LinearMipmapLinearFilter,LinearMipmapNearestFilter,LinearSRGBColorSpace,Loader,LoaderUtils,Material,MathUtils,Matrix4,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,MirroredRepeatWrapping,NearestFilter,NearestMipmapLinearFilter,NearestMipmapNearestFilter,NumberKeyframeTrack,Object3D,OrthographicCamera,PerspectiveCamera,PointLight,Points,PointsMaterial,PropertyBinding,Quaternion,QuaternionKeyframeTrack,RepeatWrapping,SRGBColorSpace,Skeleton,SkinnedMesh,Sphere,SpotLight,Texture,TextureLoader,TriangleFanDrawMode,TriangleStripDrawMode,TrianglesDrawMode,Vector2,Vector3,VectorKeyframeTrack}=T;"}}</script>
-<script src="navigace-3d-vzhled.js?v=19fb5994"></script>
-<script src="navigace-data.js?v=ba04e9b5"></script>
+<script src="navigace-3d-vzhled.js?v=fe8cad1d"></script>
+<script src="navigace-data.js?v=bf47b0fa"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -171,7 +171,7 @@ var ZNACKY={hundo:['Hundo','#facc15'],nundo:['Nundo','#86efac'],xxl:['XXL','#3b8
 var DRUHY=window.NAV_JMENA||[];
 function nazev(b){
   if(b.t==='m')return 'Mega energie'+(b.n?' č. '+b.n:'');
-  if(b.t==='i')return 'Led: '+(JMENA[b.sp]||'úkol');
+  if(b.t==='i')return b.sp?'Led: '+(JMENA[b.sp]||'pokémon'):'Ledový úkol';
   if(b.t==='t')return 'Cíl: zastávka Antonínská';
   var z=(b.zn||[]).map(function(k){return ZNACKY[k][0];}).join(' ');
   return (b.jm||'Vlastní bod')+(z?' · '+z:'');
@@ -182,7 +182,7 @@ var SPRITE='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pok
 function obrazek(id){return '<img alt="" src="'+SPRITE+id+'.png" onerror="this.onerror=null;this.src=this.src.replace(\'other/home/\',\'\')">';}
 function ikonaHTML(b,cls){
   var foto=ikona3d(b);if(foto)return '<div class="bod foto'+(cls?' '+cls:'')+'"><img alt="" src="'+foto+'">'+(b.t==='m'&&b.n?'<i>'+b.n+'</i>':'')+'</div>';
-  var v=b.t==='m'?MEGA+(b.n?'<i>'+b.n+'</i>':''):b.sp?obrazek(b.sp):b.t==='t'?'🚋':'★';
+  var v=b.t==='m'?MEGA+(b.n?'<i>'+b.n+'</i>':''):b.sp?obrazek(b.sp):b.t==='t'?'🚋':b.t==='i'?'❄':'★';
   // obrysy: každá zaškrtnutá značka je jeden barevný kroužek kolem
   var zn=b.zn||[],styl=zn.length?' style="box-shadow:'+zn.map(function(k,i){return '0 0 0 '+(4*(i+1))+'px '+ZNACKY[k][1];}).join(',')+',0 0 14px '+(4*zn.length+2)+'px '+ZNACKY[zn[zn.length-1]][1]+'"':'';
   return '<div class="bod bod-'+b.t+(b.t==='c'&&b.sp?' sp':'')+(zn.length?' znaceny':'')+(cls?' '+cls:'')+'"'+styl+'>'+v+'</div>';
@@ -571,7 +571,7 @@ function malirKolecka(b,img){
   zn.slice().reverse().concat(zn.length?[]:[okraj]).forEach(function(b2){g.fillStyle=b2;g.beginPath();g.arc(x,y,R,0,7);g.fill();R-=6;});
   g.fillStyle=vypln;g.beginPath();g.arc(x,y,R,0,7);g.fill();
   if(img){var s=Math.min(R*1.75/img.width,R*1.75/img.height),w=img.width*s,h=img.height*s;g.drawImage(img,x-w/2,y-h/2,w,h);}
-  else if(b.t==='t'||(b.t==='c'&&!b.sp)){g.fillStyle='#111';g.font=(b.t==='t'?'40px':'46px')+' system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(b.t==='t'?'🚋':'★',x,y+3);}
+  else if(!b.sp&&b.t!=='m'){g.fillStyle=b.t==='i'?'#0284c7':'#111';g.font=(b.t==='t'?'40px':'46px')+' system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(b.t==='t'?'🚋':b.t==='i'?'❄':'★',x,y+3);}
   return g.getImageData(0,0,96,116);
 }
 function okna(o){
@@ -787,7 +787,7 @@ function zalozTri(gl){
   tri.podstavec=hromada(pod,new T.MeshLambertMaterial(),K);tri.vrch=hromada(vrch,new T.MeshLambertMaterial({color:'#ffffff'}),K);
   tri.prsten=hromada(pr,new T.MeshLambertMaterial(),K);
   tri.krystal=hromada(V3.krystal(),new T.MeshLambertMaterial({vertexColors:true,emissive:'#5a0820'}),K);
-  tri.hvezda=hromada(V3.hvezda(),barevny,K);tri.tramvaj=hromada(V3.tramvaj(),barevny,4);
+  tri.hvezda=hromada(V3.hvezda(),barevny,K);tri.vlocka=hromada(V3.vlocka(),barevny,K);tri.tramvaj=hromada(V3.tramvaj(),barevny,4);
   tri.stromy=[0,1].map(function(d){var h=hromada(V3.strom(d),barevny,600);tri.scena.remove(h);tri.les.add(h);return h;});
   // sloup světla nad další zastávkou, ať ji vidíš přes domy
   var sl=document.createElement('canvas');sl.width=4;sl.height=64;g=sl.getContext('2d');q=g.createLinearGradient(0,0,0,64);q.addColorStop(0,'rgba(60,240,130,0)');q.addColorStop(1,'rgba(60,240,130,.75)');g.fillStyle=q;g.fillRect(0,0,4,64);
@@ -815,7 +815,7 @@ function barvaBodu(b){var zn=b.zn||[];return zn.length?ZNACKY[zn[0]][1]:b.t==='m
 var fotak=null,FOTKY={},kVyfoceni={};
 function ikona3d(b){
   if(!tri||!ve3d())return null;
-  var h=b.t==='t'?tri.tramvaj:b.t==='m'||b.sp?figurka(b).hromada:tri.hvezda;if(!h)return null;
+  var h=b.t==='t'?tri.tramvaj:b.t==='m'||b.sp?figurka(b).hromada:b.t==='i'?tri.vlocka:tri.hvezda;if(!h)return null;
   var barva=barvaBodu(b),k=klicIkony(b);if(FOTKY[k])return FOTKY[k];
   kVyfoceni[k]={h:h,barva:barva,t:b.t};mapa.triggerRepaint();return null;
 }
@@ -878,7 +878,7 @@ function kresliTri(hlavni){
   var t=tri.hodiny,Z=tri.tempo;
   ulevTelefonu(hyba?ted-tri.minule:0);tri.minule=ted;
   function misto(ll){var x=maplibregl.MercatorCoordinate.fromLngLat([ll[1],ll[0]]);return [(x.x-mc.x)/me,-(x.y-mc.y)/me];}
-  var hr=[tri.stin,tri.podstavec,tri.vrch,tri.prsten,tri.krystal,tri.hvezda,tri.tramvaj,tri.sloup];
+  var hr=[tri.stin,tri.podstavec,tri.vrch,tri.prsten,tri.krystal,tri.hvezda,tri.vlocka,tri.tramvaj,tri.sloup];
   Object.keys(tri.figurky).forEach(function(k){if(tri.figurky[k].hromada)hr.push(tri.figurky[k].hromada);});
   hr=hr.concat(tri.stromy);hr.forEach(function(h){h.count=0;});
   function dej(h,p,z,vel,rz,rx,barva){
@@ -898,7 +898,7 @@ function kresliTri(hlavni){
     else if(b.sp){
       dej(figurka(b).hromada||tri.hvezda,p,z+v*(.1+.05*Math.abs(Math.sin(t*2.2+kolem))*Z),v*1.15,azi+tri.uhel+kolem*Z+skok*9);
     }
-    else dej(tri.hvezda,p,z+v*.08,v,azi+tri.uhel+kolem*Z+skok*9);
+    else dej(b.t==='i'?tri.vlocka:tri.hvezda,p,z+v*.08,v,azi+tri.uhel+kolem*Z+skok*9);
     if(dalsi)dej(tri.sloup,p,0,v);
   }
   stromy.forEach(function(x){var p=misto(x.ll);if(vidno(p))dej(tri.stromy[x.d],p,0,x.v,x.o);});
@@ -980,13 +980,14 @@ mapa.on('idle',sazej);
 
 /* ---------- oslava v cíli ---------- */
 function oslava(){
-  var druhy={},mega=0,min=S.zacatek?Math.round((Date.now()-S.zacatek)/60000):0;
-  S.hotove.forEach(function(id){var b=BODY[id];if(!b)return;if(b.t==='m')mega++;else if(b.sp)druhy[b.sp]=(druhy[b.sp]||0)+1;});
+  var druhy={},mega=0,led=0,min=S.zacatek?Math.round((Date.now()-S.zacatek)/60000):0;
+  S.hotove.forEach(function(id){var b=BODY[id];if(!b)return;if(b.t==='m')mega++;else if(b.sp)druhy[b.sp]=(druhy[b.sp]||0)+1;else if(b.t==='i')led++;});
   $('oslavaCisla').innerHTML='<div><b></b>ujito</div><div><b></b>na cestě</div><div><b></b>zastávek</div>';
   var c=$('oslavaCisla').children;c[0].firstChild.textContent=km(S.ujito||0)+' km';c[1].firstChild.textContent=min>=60?Math.floor(min/60)+' h '+min%60+' min':min+' min';c[2].firstChild.textContent=S.hotove.length;
   var box=$('oslavaDruhy');box.textContent='';
   function kus(b,n,jm){var x=document.createElement('div');x.innerHTML=ikonaHTML(b,'')+'<b></b><span></span>';x.children[1].textContent=n+'×';x.lastChild.textContent=jm;box.appendChild(x);}
   if(mega)kus({t:'m'},mega,'Mega energie');
+  if(led)kus({t:'i'},led,'Ledové úkoly');
   Object.keys(druhy).sort(function(a,b){return druhy[b]-druhy[a];}).forEach(function(sp){var v=S.vlastni.filter(function(b){return String(b.sp)===sp;})[0];kus({t:'i',sp:+sp},druhy[sp],JMENA[sp]||(v&&v.jm)||'Pokémon');});
   $('oOslava').classList.add('otevrene');ohnostroj();
   if(navigator.vibrate&&nast('vibrace')!==false)navigator.vibrate([80,60,80,60,300]);

@@ -127,6 +127,14 @@ function hvezda(){
   var g=new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:1});g.translate(0,0,-.06);g.rotateX(Math.PI/2);
   return slep([[g,'#ffb723',0,0,.62],[g,'#fff09a',0,0,.62,0,0,0,[.72,1.18,.72]]]);
 }
+function vlocka(){                                       // ledový úkol, u kterého se neví druh
+  var c=[],S=Math.sin,C=Math.cos;
+  for(var i=0;i<6;i++){
+    var a=i*Math.PI/3;c.push([kvadr(.085,.11,.4),'#38bdf8',S(a)*.2,0,.62+C(a)*.2,0,a,0]);
+    [-.85,.85].forEach(function(o){c.push([kvadr(.065,.09,.17),'#7dd3fc',S(a)*.23+S(a+o)*.075,0,.62+C(a)*.23+C(a+o)*.075,0,a+o,0]);});
+  }
+  return slep(c);
+}
 function strom(druh){                                    // výška 1, měří se v metrech
   var kmen=[valec(.032,.054,.43,6),'#704537',0,0,.215];
   if(druh)return slep([kmen,[hranate(kuzel(.29,.44,8)),'#106255',0,0,.46],
@@ -136,5 +144,5 @@ function strom(druh){                                    // výška 1, měří s
   return slep([kmen,[koruna(.318),'#238665',0,0,.56],[koruna(.21),'#42b678',.13,.05,.694],
     [koruna(.204),'#58bf76',-.14,-.05,.68],[koruna(.204),'#92d965',-.03,.01,.81]]);
 }
-return {postavy:MODELY,tramvaj:tramvaj,krystal:krystal,hvezda:hvezda,strom:strom,valec:valec};
+return {postavy:MODELY,tramvaj:tramvaj,krystal:krystal,hvezda:hvezda,vlocka:vlocka,strom:strom,valec:valec};
 }};
