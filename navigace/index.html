@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=42db8aa1">
+<link rel="stylesheet" href="navigace-3d.css?v=20b684ec">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -82,6 +82,7 @@
 
 <div class="okno" id="oSeznam"><div>
   <h2>Pořadí trasy <button data-zavri>Zavřít</button></h2>
+  <div id="profil"><div><b>Výškový profil</b><span></span></div><div class="graf"><svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="vypln"/><path class="cara"/></svg><i></i><i></i></div></div>
   <div class="napoveda">Klepni na název bodu a můžeš začít trasu od něj.</div>
   <ul id="seznam"></ul>
   <div class="radek"><button id="bReset">Začít znovu od původní trasy</button></div>
@@ -118,7 +119,7 @@
 <script src="https://unpkg.com/three@0.159.0/build/three.min.js" integrity="sha256-exxddbKNneFQQuKzdPg1ZtjHFGaXr4/etFWLD7UopYU=" crossorigin=""></script>
 <script type="importmap">{"imports":{"three":"data:text/javascript,const T=window.THREE;export const {AnimationClip,Bone,Box3,BufferAttribute,BufferGeometry,ClampToEdgeWrapping,Color,ColorManagement,DirectionalLight,DoubleSide,FileLoader,Float32BufferAttribute,FrontSide,Group,ImageBitmapLoader,InstancedBufferAttribute,InstancedMesh,InterleavedBuffer,InterleavedBufferAttribute,Interpolant,InterpolateDiscrete,InterpolateLinear,Line,LineBasicMaterial,LineLoop,LineSegments,LinearFilter,LinearMipmapLinearFilter,LinearMipmapNearestFilter,LinearSRGBColorSpace,Loader,LoaderUtils,Material,MathUtils,Matrix4,Mesh,MeshBasicMaterial,MeshPhysicalMaterial,MeshStandardMaterial,MirroredRepeatWrapping,NearestFilter,NearestMipmapLinearFilter,NearestMipmapNearestFilter,NumberKeyframeTrack,Object3D,OrthographicCamera,PerspectiveCamera,PointLight,Points,PointsMaterial,PropertyBinding,Quaternion,QuaternionKeyframeTrack,RepeatWrapping,SRGBColorSpace,Skeleton,SkinnedMesh,Sphere,SpotLight,Texture,TextureLoader,TriangleFanDrawMode,TriangleStripDrawMode,TrianglesDrawMode,Vector2,Vector3,VectorKeyframeTrack}=T;"}}</script>
 <script src="navigace-3d-vzhled.js?v=fe8cad1d"></script>
-<script src="navigace-data.js?v=d7421046"></script>
+<script src="navigace-data.js?v=98e5ded5"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -190,7 +191,7 @@ function ikonaHTML(b,cls){
 
 /* ---------- pěší síť a hledání cesty ---------- */
 var uzly=[],hrany=[];
-for(var i=0;i<SIT.n.length;i+=2){uzly.push([49+SIT.n[i]/1e6,16+SIT.n[i+1]/1e6]);hrany.push([]);}
+for(var i=0;i<SIT.n.length;i+=2){var uz=[49+SIT.n[i]/1e6,16+SIT.n[i+1]/1e6];if(SIT.h)uz.h=SIT.h[i/2]/10;uzly.push(uz);hrany.push([]);}
 function m(a,b){return Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*72700);}
 for(var e=0;e<SIT.e.length;e+=2){var a=SIT.e[e],c=SIT.e[e+1],d=m(uzly[a],uzly[c]);hrany[a].push([c,d]);hrany[c].push([a,d]);}
 function nejblizsiUzel(p){var n=0,d=1e12;for(var i=0;i<uzly.length;i++){var x=m(p,uzly[i]);if(x<d){d=x;n=i;}}return {i:n,d:d};}
@@ -1107,8 +1108,27 @@ function potomBude(){                                   // co přijde po zastáv
   var b=BODY[S.poradi[1]],x=$('potom');if(!b){x.textContent='';return;}
   x.innerHTML='<svg viewBox="0 0 16 12"><path d="M1 6h13M9.5 1.5 14 6l-4.5 4.5"/></svg>'+ikonaHTML(b,'');x.setAttribute('aria-label','pak '+nazev(b));
 }
+// výšky jsou změřené jen v bodech cest, mezi nimi se terén bere rovně
+function vysky(){
+  var body=[],d=0,po=null;
+  TRASA.useky.forEach(function(u){u.body.forEach(function(q){if(po)d+=m(po,q);po=q;if(q.h!==undefined&&(!body.length||d>body[body.length-1][0]))body.push([d,q.h]);});});
+  if(body.length<2||d<200)return null;
+  var N=300,rada=[],j=0,kon=body[body.length-1][0],zac=body[0][0];
+  for(var i=0;i<=N;i++){var x=zac+(kon-zac)*i/N;while(j<body.length-2&&body[j+1][0]<x)j++;var a=body[j],b=body[j+1];rada.push(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]));}
+  // drobné nerovnosti (schod, obrubník, nepřesnost) se do stoupání nepočítají
+  var nahoru=0,dolu=0,opora=rada[0];rada.forEach(function(v){if(v>opora+2){nahoru+=v-opora;opora=v;}else if(v<opora-2){dolu+=opora-v;opora=v;}});
+  return {rada:rada,nahoru:Math.round(nahoru),dolu:Math.round(dolu),min:Math.min.apply(0,rada),max:Math.max.apply(0,rada)};
+}
+function profil(){
+  var x=$('profil'),v=S.auto?null:vysky();x.style.display=v?'':'none';if(!v)return;
+  // rovina se nesmí tvářit jako hory: na výšku se vejde vždy aspoň 40 metrů
+  var rozsah=Math.max(40,v.max-v.min),cara=v.rada.map(function(h,i){return (i?'L':'M')+(i*300/(v.rada.length-1)).toFixed(1)+' '+(56-(h-v.min)/rozsah*52).toFixed(1);}).join('');
+  x.querySelector('.cara').setAttribute('d',cara);x.querySelector('.vypln').setAttribute('d',cara+'L300 60L0 60Z');
+  x.querySelector('span').textContent='↗ '+v.nahoru+' m  ↘ '+v.dolu+' m';
+  var p=x.querySelectorAll('i');p[0].textContent='nejvýš '+Math.round(v.max)+' m n. m.';p[1].textContent='nejníž '+Math.round(v.min)+' m n. m.';
+}
 function dalsiZastavky(){
-  potomBude();
+  potomBude();profil();
   var ul=$('dalsi');ul.textContent='';
   S.poradi.slice(1,5).forEach(function(id,i){
     var li=document.createElement('li'),x=document.createElement('button');x.className='maly';x.innerHTML=ikonaHTML(BODY[id],'')+'<span></span><small></small>';

@@ -64,6 +64,11 @@
   #oslavaDruhy>div>b{font-size:18px;color:var(--text)}
   #slava{position:fixed;inset:0;z-index:2200;pointer-events:none;display:none}
   #dalsi{list-style:none;margin:10px 0 0;padding:0}
+  #profil{flex:none;padding:10px 2px 8px;font-size:13px}
+  #profil>div:first-child{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}#profil span{color:var(--tlum);white-space:pre}
+  #profil .graf{display:flex;flex-wrap:wrap;justify-content:space-between}#profil svg{display:block;width:100%;height:56px;margin-bottom:4px}
+  #profil .cara{fill:none;stroke:#10b981;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}#profil .vypln{fill:#10b981;opacity:.18}
+  #profil i{font-style:normal;font-size:12px;color:var(--tlum)}
   #dalsi li{border-top:1px solid var(--cara)}
   #dalsi button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:7px 2px;text-align:left;font-size:15px;border-radius:0}
   #dalsi small{margin-left:auto;color:var(--tlum);font-size:13px}
@@ -209,6 +214,7 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
   #nahore{height:46px;gap:11px}
   #cilIkona .bod,#cilIkona .bod.foto{width:42px;height:42px}#cilIkona .bod img{width:32px;height:32px}#cilIkona .bod.foto img{width:42px;height:42px}
   #cilIkona{width:44px;height:44px}
+  #profil{display:none}                                /* na půl obrazovky má přednost seznam */
   #cilNazev{font-size:12px;line-height:14px}
   #radekNazev{gap:5px}#potom{gap:3px}#potom svg{width:12px}
   #potom .bod,#potom .bod.foto{width:22px;height:22px}#potom .bod img,#potom .bod.foto img{width:20px;height:20px}
