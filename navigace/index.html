@@ -48,12 +48,12 @@
 </div>
 <div class="okno" id="oPostava"><div>
   <h2>Nastavení <button data-zavri>Zavřít</button></h2>
+  <div id="nAplikace"><h3></h3><p></p>
+    <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Displej</h3><div id="nDisplej" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
-  <div id="nAplikace"><h3>Aplikace pro telefon</h3><p>Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.</p>
-    <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
   <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
 </div></div>
 <div class="okno" id="oOslava"><div>
@@ -717,7 +717,11 @@ function nastaveni(){
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
-  $('nAplikace').style.display=android&&!window.NavigaceApp?'':'none';$('nPlocha').style.display=vApce||android?'none':'';
+  var stara=!!window.NavigaceApp&&!NavigaceApp.schovat;    // aplikace se sama neaktualizuje
+  $('nAplikace').style.display=stara||android&&!window.NavigaceApp?'':'none';
+  $('nAplikace').children[0].textContent=stara?'Máš starší aplikaci':'Aplikace pro telefon';
+  $('nAplikace').children[1].textContent=stara?'Nová umí spolehlivěji ukázat malé okénko a schovat mapu tlačítkem. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
+  $('bAplikace').textContent=stara?'Stáhnout novou verzi':'Stáhnout aplikaci';$('nPlocha').style.display=vApce||android?'none':'';
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
   // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
   var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
