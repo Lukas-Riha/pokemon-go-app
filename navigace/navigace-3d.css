@@ -42,6 +42,8 @@
   #akce #hotovo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;background:#12574f;color:#fff;border-color:#3fac95}
   #hotovo.blizko{background:var(--zelena)!important;color:#04210f}
   #hotovo:disabled{opacity:.4}
+  #bUkoncit{display:none;width:100%;margin-top:8px;height:44px;padding:0}
+  body.bezi #bUkoncit{display:block}
   #vic{display:none;padding-top:12px}
   #karta.vic #vic{display:block}
   #volby{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

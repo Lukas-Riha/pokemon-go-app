@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=f6797ad6">
+<link rel="stylesheet" href="navigace-3d.css?v=ed3e7f84">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -32,7 +32,7 @@
     <div id="souhrn"><span></span><span></span></div>
     <div id="akce">
       <button id="bZpet" title="Vrátit poslední krok" aria-label="Vrátit poslední krok"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
-      <button id="hotovo"><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="M5 13l5 5L20 7"/></svg>Hotovo</button>
+      <button id="hotovo"><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="M5 13l5 5L20 7"/></svg><span>Hotovo</span></button>
       <button id="bVlozit" title="Přidat bod" aria-label="Přidat bod"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div id="vic">
@@ -41,6 +41,7 @@
         <button id="bRezim"></button>
         <button id="bMapa"></button>
       </div>
+      <button id="bUkoncit">Ukončit trasu</button>
       <ul id="dalsi"></ul>
     </div>
   </div>
@@ -50,13 +51,13 @@
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Displej</h3><div id="nDisplej" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><div id="nVypnuti" class="napoveda"></div></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
   <div id="nAplikace"><h3>Aplikace pro telefon</h3><p>Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.</p>
     <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
   <div id="nPlocha"><h3>Jako aplikace</h3><button id="bPlocha">Přidat na plochu telefonu</button></div>
 </div></div>
 <div class="okno" id="oOslava"><div>
-  <h2>Trasa je celá! <button data-zavri>Zavřít</button></h2>
+  <h2><span id="oslavaNadpis"></span> <button data-zavri>Zavřít</button></h2>
   <div id="oslavaCisla"></div><div id="oslavaDruhy"></div>
 </div></div>
 <canvas id="slava"></canvas>
@@ -154,7 +155,7 @@ if(!DEN||!window.maplibregl){$('cilNazev').textContent='Nepodařilo se načíst 
 var JMENA={613:'Cubchoo',10176:'Darumaka',220:'Swinub',361:'Snorunt',363:'Spheal',459:'Snover',582:'Vanillite'};
 var BODY={}; DEN.body.concat(DEN.mimo).forEach(function(b){BODY[b.id]=b;});
 var KLIC='navigace_'+DEN.den;   // postup se pamatuje zvlášť pro každou navigaci
-function vychozi(){return {verze:DEN.verze,poradi:(DEN.poradi||DEN.body.map(function(b){return b.id;})).slice(),hotove:[],vlastni:(DEN.vlastni||[]).slice(),historie:[],tmava:false};}
+function vychozi(){return {verze:DEN.verze,poradi:(DEN.poradi||DEN.body.map(function(b){return b.id;})).slice(),hotove:[],vlastni:(DEN.vlastni||[]).slice(),historie:[],bezi:false};}
 var S;
 try{S=JSON.parse(localStorage.getItem(KLIC))||vychozi();}catch(e){S=vychozi();}
 var PUVODNI={};DEN.body.concat(DEN.mimo).forEach(function(b){PUVODNI[b.id]=b.ll;});
@@ -163,6 +164,7 @@ var cekaNovaTrasa=false;
 if(S.verze!==DEN.verze){
   if(!S.hotove.length&&!S.historie.length){var st=S;ohlaseno=null;S=vychozi();S.auto=st.auto;}else cekaNovaTrasa=true;
 }
+if(S.bezi===undefined)S.bezi=S.hotove.length>0&&S.poradi.length>0;   // rozejitá trasa z doby, kdy se ještě nespouštěla
 uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});
 function uloz(){try{localStorage.setItem(KLIC,JSON.stringify(S));}catch(e){hlaska('Stav se nepodařilo uložit');}}
 var ZNACKY={hundo:['Hundo','#facc15'],nundo:['Nundo','#86efac'],xxl:['XXL','#3b82f6'],xxs:['XXS','#a855f7'],pvp:['PvP','#ef4444']};
@@ -467,8 +469,7 @@ function tlacitkoKompas(){$('bKompas').classList.toggle('on',!S.sever);}
 /* ---------- ušlé kilometry a stopa ---------- */
 function ujdi(p,presnost,kdy){
   var ted=kdy||Date.now(),x=S.stopa;
-  if(presnost>40)return;
-  if(!S.zacatek)S.zacatek=ted;
+  if(presnost>40||!S.bezi)return;                      // dokud se trasa nespustí, nic se nepočítá
   if(!x||ted-x[2]>20*60000){S.stopa=[p[0],p[1],ted];stopni(p,true);uloz();return;}
   var d=m([x[0],x[1]],p),v=d/Math.max(1,(ted-x[2])/1000);
   if(d<10)return;
@@ -649,16 +650,18 @@ function kruh(ll,R){
 
 /* ---------- oslava v cíli ---------- */
 function oslava(){
-  var druhy={},mega=0,led=0,min=S.zacatek?Math.round((Date.now()-S.zacatek)/60000):0;
+  var druhy={},mega=0,led=0,min=Math.round(((S.cas||0)+(S.bezi&&S.zacatek?Date.now()-S.zacatek:0))/60000),cela=!S.poradi.length;
+  $('oslavaNadpis').textContent=cela?'Trasa je celá!':'Trasa ukončena';
   S.hotove.forEach(function(id){var b=BODY[id];if(!b)return;if(b.t==='m')mega++;else if(b.sp)druhy[b.sp]=(druhy[b.sp]||0)+1;else if(b.t==='i')led++;});
   $('oslavaCisla').innerHTML='<div><b></b>ujito</div><div><b></b>na cestě</div><div><b></b>zastávek</div>';
-  var c=$('oslavaCisla').children;c[0].firstChild.textContent=km(S.ujito||0)+' km';c[1].firstChild.textContent=min>=60?Math.floor(min/60)+' h '+min%60+' min':min+' min';c[2].firstChild.textContent=S.hotove.length;
+  var c=$('oslavaCisla').children;c[0].firstChild.textContent=km(S.ujito||0)+' km';c[1].firstChild.textContent=min>=60?Math.floor(min/60)+' h '+min%60+' min':min+' min';c[2].firstChild.textContent=S.hotove.length+(cela?'':' / '+(S.hotove.length+S.poradi.length));
   var box=$('oslavaDruhy');box.textContent='';
   function kus(b,n,jm){var x=document.createElement('div');x.innerHTML=ikonaHTML(b,'')+'<b></b><span></span>';x.children[1].textContent=n+'×';x.lastChild.textContent=jm;box.appendChild(x);}
   if(mega)kus({t:'m'},mega,'Mega energie');
   if(led)kus({t:'i'},led,'Ledové úkoly');
   Object.keys(druhy).sort(function(a,b){return druhy[b]-druhy[a];}).forEach(function(sp){var v=S.vlastni.filter(function(b){return String(b.sp)===sp;})[0];kus({t:'i',sp:+sp},druhy[sp],JMENA[sp]||(v&&v.jm)||'Pokémon');});
-  $('oOslava').classList.add('otevrene');ohnostroj();
+  $('oOslava').classList.add('otevrene');if(!cela)return;
+  ohnostroj();
   if(navigator.vibrate&&nast('vibrace')!==false)navigator.vibrate([80,60,80,60,300]);
 }
 function ohnostroj(){
@@ -677,7 +680,7 @@ function ohnostroj(){
 /* ---------- dosah: zavibruje jednou u každé zastávky ---------- */
 var ohlaseno=null,potichu=false;
 function dosah(id,je){
-  if(!je||ohlaseno===id)return;
+  if(!je||!S.bezi||ohlaseno===id)return;
   ohlaseno=id;if(potichu)return;                       // posunul ses tlačítkem Hotovo, ne chůzí
   window.__zavibroval=(window.__zavibroval||0)+1;
   if(nast('vibrace')!==false&&navigator.vibrate)navigator.vibrate([140,90,140]);
@@ -693,11 +696,11 @@ function posliObrazek(k,c){                             // do okénka jen koleč
 function posliAplikaci(){
   if(!window.NavigaceApp)return;
   try{NavigaceApp.trasa(JSON.stringify({auto:!!S.auto,hotovo:S.hotove.length,celkem:S.hotove.length+S.poradi.length,vibrace:nast('vibrace')!==false,
-    stanice:S.poradi.slice(0,60).map(function(id,i){var b=BODY[id],c=i?(S.auto?[]:TRASA.useky[i-1].body):aktivniBody;return {id:id,obr:obrazekBodu(b),nazev:nazev(b),kratce:kratce(b),m:i&&!S.auto?Math.round(TRASA.useky[i-1].m):-1,la:b.ll[0],lo:b.ll[1],dosah:DOSAH[b.t]||20,cara:c};})}));}catch(e){}
+    stanice:(S.bezi?S.poradi:[]).slice(0,60).map(function(id,i){var b=BODY[id],c=i?(S.auto?[]:TRASA.useky[i-1].body):aktivniBody;return {id:id,obr:obrazekBodu(b),nazev:nazev(b),kratce:kratce(b),m:i&&!S.auto?Math.round(TRASA.useky[i-1].m):-1,la:b.ll[0],lo:b.ll[1],dosah:DOSAH[b.t]||20,cara:c};})}));}catch(e){}
 }
 function vezmiZAplikace(){                             // co jsi odškrtl v oznámení
   if(!window.NavigaceApp)return;
-  try{JSON.parse(NavigaceApp.stopa()||'[]').forEach(function(x){ujdi([x[0],x[1]],x[2],x[3]);});JSON.parse(NavigaceApp.hotove()||'[]').forEach(function(id){if(S.poradi.indexOf(id)>=0)odskrtni(id);});}catch(e){}
+  try{JSON.parse(NavigaceApp.stopa()||'[]').forEach(function(x){ujdi([x[0],x[1]],x[2],x[3]);});JSON.parse(NavigaceApp.hotove()||'[]').forEach(function(id){if(S.poradi.indexOf(id)>=0)odskrtni(id);});if(NavigaceApp.ukonceno&&NavigaceApp.ukonceno()&&S.bezi)ukonci();}catch(e){}
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;vezmiZAplikace();if($('oPostava').classList.contains('otevrene'))nastaveni();});
 
@@ -718,6 +721,7 @@ function nastaveni(){
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';
   // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
   var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
+  var proc=umi&&NavigaceApp.okenkoProc?NavigaceApp.okenkoProc():'';$('nOkenkoProc').textContent=proc?'Naposledy se neukázalo: '+proc:'';
   if(umi)vyberZ($('nOkenko'),[['ano','Ukazovat'],['ne','Ne']],NavigaceApp.okenkoStav()?'ano':'ne',function(v){NavigaceApp.okenko(v==='ano');setTimeout(nastaveni,300);});
   $('oPostava').classList.add('otevrene');
 }
@@ -831,6 +835,8 @@ function stavAuto(b){
 }
 function stavCile(){
   var b=BODY[S.poradi[0]];
+  document.body.classList.toggle('bezi',S.bezi);$('hotovo').lastChild.textContent=S.bezi||!b?'Hotovo':S.hotove.length||S.cas?'Pokračovat':'Spustit trasu';
+  $('hotovo').querySelector('path').setAttribute('d',S.bezi||!b?'M5 13l5 5L20 7':'M8 5l11 7-11 7z');
   if(!S.auto||!b||!poloha)kresliPesi([]);
   if(!b){var prazdna=NOVA&&!S.hotove.length;$('cilNazev').textContent=prazdna?'Přidej bod tlačítkem +':'Trasa je celá';velke(prazdna?'Nová trasa':'Hotovo','');souhrn(0);$('cilIkona').innerHTML='<div class="bod">'+(prazdna?'📍':'🎉')+'</div>';$('cilIkona').dataset.id='';smerCile=null;$('sipka').textContent='';kresliAktivni([]);$('hotovo').disabled=true;return;}
   $('hotovo').disabled=false;
@@ -855,7 +861,14 @@ function stavCile(){
 function zmena(f){
   S.historie.push(JSON.stringify([S.poradi,S.hotove,S.vlastni,S.posun]));if(S.historie.length>30)S.historie.shift();
   var bylo=S.poradi.length;f();posledniCil=null;uloz();kresli();if($('oSeznam').classList.contains('otevrene'))seznam();
-  if(bylo&&!S.poradi.length&&S.hotove.length>1){$('oSeznam').classList.remove('otevrene');oslava();}   // v souhrnu je jen to, co je opravdu hotové
+  if(bylo&&!S.poradi.length&&S.hotove.length>1){$('oSeznam').classList.remove('otevrene');ukonci();}   // v souhrnu je jen to, co je opravdu hotové
+}
+/* ---------- spustit a ukončit trasu ---------- */
+// Kilometry, čas, vibrace i okénko v aplikaci běží jen mezi tím. Ukončená trasa zůstane, jak je, a jde v ní pokračovat.
+function zacni(){S.bezi=true;S.zacatek=Date.now();S.stopa=null;ohlaseno=null;if(poloha)ujdi(poloha,presnost);uloz();nezhasinej();kresli();karta(false);}
+function ukonci(){
+  if(S.bezi&&S.zacatek)S.cas=(S.cas||0)+Date.now()-S.zacatek;
+  S.bezi=false;S.zacatek=S.stopa=null;uloz();nezhasinej();kresli();karta(false);oslava();
 }
 function presun(id,kam){zmena(function(){
   S.hotove=S.hotove.filter(function(x){return x!==id;});
@@ -897,7 +910,7 @@ $('bSrovnat').onclick=function(){
   if(!jinak){hlaska('Zastávky už jdou tak, jak jsou po cestě.');return;}
   zmena(function(){S.poradi=nove;});hlaska('Srovnáno, jinak je zastávek: '+jinak+'. Zpět to vrátí.');
 };
-function odskrtni(id){zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==id;});if(S.hotove.indexOf(id)<0)S.hotove.push(id);if(!S.zacatek)S.zacatek=Date.now();});}
+function odskrtni(id){zmena(function(){S.poradi=S.poradi.filter(function(x){return x!==id;});if(S.hotove.indexOf(id)<0)S.hotove.push(id);});}
 var casHlasky;
 function hlaska(t){var h=$('hlaska');h.textContent=t;h.style.display='block';clearTimeout(casHlasky);casHlasky=setTimeout(function(){h.style.display='none';},3500);}
 
@@ -1108,13 +1121,13 @@ function vypisTrasy(){
   var rozdelana=nacti('navigace_nova',null);
   if(rozdelana&&rozdelana.vlastni&&rozdelana.vlastni.length){
     var x=document.createElement('li');x.dataset.id='nova';
-    x.innerHTML='<span class="jm">Rozdělaná nová trasa<small>neuložená · jen v tomhle zařízení</small></span><button data-a="rozdelana">Spustit</button><button data-a="zahodit">🗑</button>';
+    x.innerHTML='<span class="jm">Rozdělaná nová trasa<small>neuložená · jen v tomhle zařízení</small></span><button data-a="rozdelana">Otevřít</button><button data-a="zahodit">🗑</button>';
     ul.appendChild(x);
   }
   [null].concat(SEZNAM.navigace.filter(function(n){return n.id!==KOD;})).forEach(function(n){
     var li=document.createElement('li'),ted=!DOMU&&!NOVA&&(n?!!ULOZENA&&n.id===ULOZENA.id:!ULOZENA||ULOZENA.id===KOD);
     li.className=ted?'ted':'';li.dataset.id=n?n.id:'';
-    li.innerHTML='<span class="jm"></span><button data-a="spustit">'+(ted?'Otevřená':'Spustit')+'</button>'+(n?'<button data-a="jmeno">✎</button><button data-a="smazat">🗑</button>':uprava?'<button data-a="puvodni">↺</button>':'');
+    li.innerHTML='<span class="jm"></span><button data-a="spustit">'+(ted?'Otevřená':'Otevřít')+'</button>'+(n?'<button data-a="jmeno">✎</button><button data-a="smazat">🗑</button>':uprava?'<button data-a="puvodni">↺</button>':'');
     var jm=li.querySelector('.jm');jm.textContent=n?n.jmeno:JMENO_PRIPRAVENE;
     var sm=document.createElement('small');
     sm.textContent=n?'#'+n.id+' · '+n.poradi.length+' bodů · uloženo '+new Date(n.zm).toLocaleString('cs',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'#'+KOD+(uprava?' · upravená · '+uprava.poradi.length+' bodů':' · připravená trasa · '+PRIPRAVENA.body.length+' bodů');
@@ -1191,7 +1204,8 @@ if(DOMU){
 }
 
 /* ---------- ovládání ---------- */
-$('hotovo').onclick=function(){if(S.poradi[0])odskrtni(S.poradi[0]);};
+$('hotovo').onclick=function(){if(!S.poradi[0])return;if(S.bezi)odskrtni(S.poradi[0]);else zacni();};
+$('bUkoncit').onclick=ukonci;
 $('bZpet').onclick=function(){
   var h=S.historie.pop();if(!h){hlaska('Není co vracet');return;}
   var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.posun=x[3]||{};uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});kandPamet={};posledniCil=null;uloz();kresli();
@@ -1284,7 +1298,7 @@ if(navigator.geolocation){
 }else hlaska('Tenhle prohlížeč neumí zjistit polohu.');
 var zamek=null;
 function nezhasinej(){
-  var sviti=nast('displej')!=='zhasne';
+  var sviti=S.bezi&&nast('displej')!=='zhasne';
   if(window.NavigaceApp&&NavigaceApp.displej)NavigaceApp.displej(sviti);
   if(!sviti){if(zamek)zamek.release();zamek=null;}
   else if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(function(x){zamek=x;}).catch(function(){});
