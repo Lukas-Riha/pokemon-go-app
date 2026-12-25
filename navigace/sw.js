@@ -12,6 +12,6 @@ self.addEventListener("fetch",function(e){
   e.respondWith(caches.open(mapa?DLAZDICE:PAMET).then(function(c){
     function ulozit(o){if(o.ok)c.put(e.request,o.clone()).then(function(){if(mapa&&Math.random()<.02)return c.keys().then(function(k){return Promise.all(k.slice(0,Math.max(0,k.length-700)).map(function(x){return c.delete(x);}));});}).catch(function(){});return o;}
     if(stale)return c.match(e.request).then(function(o){return o||fetch(e.request).then(ulozit);});
-    return fetch(e.request).then(ulozit).catch(function(x){return c.match(e.request,{ignoreSearch:true}).then(function(o){if(o)return o;throw x;});});
+    return fetch(e.request,{cache:"no-cache"}).then(ulozit).catch(function(x){return c.match(e.request,{ignoreSearch:true}).then(function(o){if(o)return o;throw x;});});
   }));
 });
