@@ -24,6 +24,7 @@ for k in 1 2 3 4; do adb shell am force-stop $B; sleep 1; otevri; sleep $(((k-1)
 otevri; sleep 8; proc
 adb shell input keyevent APP_SWITCH; sleep 1; domu; je; zkus "i přes poslední aplikace" $?
 otevri; sleep 4; adb shell input keyevent BACK; je; zkus "i tlačítkem zpět" $?
+otevri; sleep 4; node strana.mjs 'NavigaceApp.okenko(false),document.getElementById("bPostava").click(),document.getElementById("bSchovat").click(),1'; je; zkus "tlačítko v Nastavení mapu schová a okénko ukáže, i když bylo vypnuté" $?
 otevri; sleep 4; node strana.mjs ukoncit; zkus "trasa jde ukončit" $?; adb exec-out screencap -p > snimky/o2-ukonceno.png
 domu; neni; zkus "po ukončení se okénko neukáže" $?; ! sluzba; zkus "a na pozadí po ní nic nezůstane" $?
 otevri; sleep 3; node strana.mjs spustit; domu; je; zkus "v ukončené trase jde pokračovat i s okénkem" $?

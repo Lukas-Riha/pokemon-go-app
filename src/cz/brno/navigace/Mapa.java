@@ -215,6 +215,12 @@ public class Mapa extends Activity {
             pamet().edit().putBoolean("okenko", ano).apply();
             if (ano && !Settings.canDrawOverlays(Mapa.this)) runOnUiThread(Mapa.this::povolOkenko);
         }
+        /** Tlačítko v Nastavení: schová mapu a okénko zapne, i když bylo vypnuté. */
+        @JavascriptInterface public void schovat() {
+            if (!nase) return;
+            pamet().edit().putBoolean("okenko", true).apply();
+            runOnUiThread(() -> { if (Settings.canDrawOverlays(Mapa.this)) moveTaskToBack(true); else povolOkenko(); });
+        }
         @JavascriptInterface public void obrazek(String klic, String data) {
             if (!nase || data.length() > 500000 || !data.startsWith("data:image/png;base64,")) return;
             try (FileOutputStream o = new FileOutputStream(Pruvodce.soubor(Mapa.this, klic))) { o.write(Base64.decode(data.substring(22), Base64.DEFAULT)); }
