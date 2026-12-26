@@ -16,9 +16,9 @@ for i in $(seq 40); do adb shell ping -c1 -W2 lukas-riha.github.io 2>/dev/null |
 # Emulátor se občas sám restartuje; aplikace za to nemůže, zkouška se pak pustí znovu. Jiné selhání se neopakuje.
 beh(){ echo "$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r') $(adb shell pidof system_server | tr -d '\r')"; }
 # proč aplikace během zkoušky skončila, i když nakonec projde
-mkdir -p snimky; (while :; do adb logcat -b events -b system -v time 2>/dev/null | grep --line-buffered -E "(am_kill|am_proc_died|am_crash|am_anr|am_low_memory|Killing|force.?stop).*(cz.brno.navigace|com.google.android.gms|webview)" >> snimky/konce.log; sleep 2; done) &
-trap 'kill $! 2>/dev/null; echo "--- konce procesů"; grep -B3 -A1 "cz.brno.navigace" snimky/konce.log | cut -c1-260 | head -40; adb shell dumpsys activity exit-info cz.brno.navigace | grep -E "timestamp|reason=" | cut -c1-200 | head -12; true' EXIT
-gms(){ grep -c "Killing .*cz.brno.navigace.*in dying proc com.google.android.gms" snimky/konce.log 2>/dev/null || true; }
+mkdir -p snimky; (while :; do adb logcat -b events -b system -v time 2>/dev/null | grep --line-buffered -E "(am_kill|am_proc_died|am_crash|am_anr|am_low_memory|Killing|force.?stop).*(cz.brno.navigace|com.google.android.gms|webview)" >> snimky/konce.log || true; sleep 2; done) &
+trap 'set +e; kill $! 2>/dev/null; echo "--- konce procesů"; grep -B3 -A1 "cz.brno.navigace" snimky/konce.log | cut -c1-260 | head -40; adb shell dumpsys activity exit-info cz.brno.navigace | grep -E "timestamp|reason=" | cut -c1-200 | head -12' EXIT
+gms(){ { grep "Killing .*cz.brno.navigace.*in dying proc com.google.android.gms" snimky/konce.log 2>/dev/null || true; } | sort -u | wc -l; }   # po odpojení se záznam vypíše znovu
 for pokus in 1 2 3; do
   P=$(beh); G=$(gms); V=0; bash "$2" || V=$?
   [ $V = 0 ] && exit 0
