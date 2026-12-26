@@ -50,7 +50,7 @@
   <h2>Nastavení <button data-zavri>Zavřít</button></h2>
   <div id="nAplikace"><h3></h3><p></p>
     <a id="bAplikace" href="https://github.com/Lukas-Riha/pokemon-go-app/releases/latest/download/navigace.apk">Stáhnout aplikaci</a></div>
-  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><p id="nKrizek">Prstem ho přesuneš, a když ho pustíš dole na křížku, zavře se celá navigace. Trasa zůstane rozdělaná.</p><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
+  <div id="nOkenkoVse"><h3>Malé okénko přes ostatní aplikace</h3><div id="nOkenko" class="prepinac"></div><p>Ukáže se vždy, když máš spuštěnou trasu a navigaci schováš.</p><button id="bSchovat">Schovat mapu a ukázat okénko</button><p id="nKrizek">Prstem ho přesuneš, a když ho pustíš dole na křížku, zavře se celá navigace. Trasa zůstane rozdělaná.</p><div id="nVyrezVse"><h3>Mapka zastávek kolem v okénku</h3><div id="nVyrez" class="prepinac"></div><p>Ukáže zastávky do 100 m a jejich pořadí. Klepnutím na okénko ji otevřeš vždy.</p></div><div id="nOkenkoProc" class="napoveda"></div><div id="nVypnuti" class="napoveda"></div></div>
   <h3>Světlo na mapě</h3><div id="nSvetlo" class="prepinac"></div>
   <h3>Displej</h3><div id="nDisplej" class="prepinac"></div>
   <h3>Když jsi v dosahu zastávky</h3><div id="nVibrace" class="prepinac"></div>
@@ -117,7 +117,7 @@
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="navigace-3d-vzhled.js?v=5a967bcb"></script>
-<script src="navigace-data.js?v=07c59e58"></script>
+<script src="navigace-data.js?v=b1fbb569"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -722,9 +722,11 @@ function nastaveni(){
   var stara=!!window.NavigaceApp&&!NavigaceApp.pauza;    // aplikace se sama neaktualizuje
   $('nAplikace').style.display=stara||android&&!window.NavigaceApp?'':'none';
   $('nAplikace').children[0].textContent=stara?'Máš starší aplikaci':'Aplikace pro telefon';
-  $('nAplikace').children[1].textContent=stara?'Nová umí zavřít celou navigaci, když malé okénko přetáhneš dolů na křížek. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
+  $('nAplikace').children[1].textContent=stara?'Nová v malém okénku ukáže mapku, kde je která zastávka kolem tebe. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
   $('bAplikace').textContent=stara?'Stáhnout novou verzi':'Stáhnout aplikaci';$('nPlocha').style.display=vApce||android?'none':'';
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('nKrizek').style.display=umi&&NavigaceApp.pauza?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
+  var mapka=umi&&!!NavigaceApp.vyrez;$('nVyrezVse').style.display=mapka?'':'none';
+  if(mapka)vyberZ($('nVyrez'),[['sam','Když je jich víc'],['porad','Pořád'],['klepnuti','Po klepnutí']],NavigaceApp.vyrezStav(),function(v){NavigaceApp.vyrez(v);nastaveni();});
   // aby šlo poznat, proč navigace zmizela, když ji nikdo nezavřel
   var vyp=umi&&NavigaceApp.vypnuti?NavigaceApp.vypnuti():'';$('nVypnuti').textContent=vyp?'Naposledy se aplikace zavřela sama: '+vyp:'';
   var proc=umi&&NavigaceApp.okenkoProc?NavigaceApp.okenkoProc():'';$('nOkenkoProc').textContent=proc?'Naposledy se neukázalo: '+proc:'';
@@ -742,7 +744,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='48127b7c';                                   // otisk doplní nahrávání
+var VERZE='4e81ab59';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
