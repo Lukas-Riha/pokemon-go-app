@@ -36,6 +36,7 @@ jsem $M; set -- $(mira); echo "mezi zastávkami $1x$2"; adb exec-out screencap -
 [ "$1" = "$W" ] && [ "$2" -gt $((H*2)) ]; zkus "mezi zastávkami se okénko samo rozbalí dolů a nerozšíří se" $?
 S1=$(stred); set -- $S1; adb shell input tap $1 $2; sleep 2; set -- $(mira); echo "po klepnutí $1x$2"; adb exec-out screencap -p > snimky/v3-hotovo.png; [ "$1" = "$W" ] && [ "$2" -gt $((H*2+100)) ]; zkus "klepnutím přibude Hotovo, šířka zůstane" $?
 sleep 9; jsem 16.6600 49.2400; set -- $(mira); echo "zase o samotě $1x$2"; [ "$2" = "$H" ]; zkus "o samotě se zase zavře" $?
+jsem $(node strana.mjs "(()=>{const b=NAV_DEN.body;return (b[0].ll[1]*.7+b[1].ll[1]*.3)+' '+(b[0].ll[0]*.7+b[1].ll[0]*.3)})()" | sed 's/.*-> //'); adb exec-out screencap -p > snimky/v5-zacatek.png
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("porad"),NavigaceApp.vyrezStav()'; domu; je; jsem 16.6600 49.2400; set -- $(mira); adb exec-out screencap -p > snimky/v4-porad.png; [ "$2" -gt $((H*2)) ]; zkus "volba Pořád ho nechá rozbalené i o samotě" $?
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("klepnuti"),NavigaceApp.vyrezStav()'; domu; je; jsem $M; set -- $(mira); [ "$2" = "$H" ]; zkus "volba Po klepnutí ho mezi zastávkami nechá malé" $?
 # přetažení dolů na křížek zavře celou navigaci, trasa zůstane rozdělaná
