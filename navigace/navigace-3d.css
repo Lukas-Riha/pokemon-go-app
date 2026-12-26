@@ -53,6 +53,8 @@
   .prepinac{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
   .prepinac button{font-size:14px;min-height:46px;padding:4px}
   #bPlocha{width:100%;min-height:50px}
+  #bPostava{position:relative}
+  #bPostava.nova::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--paper,#fff)}   /* vyšla nová verze aplikace */
   #nAplikace p{margin:0 0 10px;color:var(--tlum);font-size:14px;line-height:1.4}
   #bAplikace{display:grid;place-items:center;min-height:50px;border-radius:13px;background:var(--action);color:var(--action-text);font-weight:700;text-decoration:none}
   #oslavaCisla{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px;text-align:center;font-size:13px;color:var(--tlum)}

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=5ab6875b">
+<link rel="stylesheet" href="navigace-3d.css?v=0347ac44">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -720,16 +720,34 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ins
 function vyberZ(box,moznosti,ted,dej){
   box.textContent='';moznosti.forEach(function(o){var x=document.createElement('button');x.className=o[0]===ted?'on':'';x.dataset.v=o[0];x.textContent=o[1];x.onclick=function(){dej(o[0]);};box.appendChild(x);});
 }
+// Aplikace se sama neaktualizuje: porovná se její číslo s poslední vydanou verzí a novou nabídne Nastavení i tečka na jeho tlačítku.
+var APLIKACE=43,aplikaceKdy=0;                         // poslední vydaná verze; doplní ji nahrávání stránky a pak si ji zjistí sama
+function mojeAplikace(){
+  var n=window.NavigaceApp;if(!n)return 0;
+  return n.verze?n.verze():n.ulice?43:n.vyrez?40:1;   // starší aplikace své číslo neřeknou, pozná se podle toho, co umí
+}
+function vyslaNova(){return !!window.NavigaceApp&&mojeAplikace()<APLIKACE;}
+function hlidejAplikaci(){
+  if(!window.NavigaceApp)return;
+  $('bPostava').classList.toggle('nova',vyslaNova());
+  if(document.visibilityState!=='visible'||Date.now()-aplikaceKdy<600000)return;
+  aplikaceKdy=Date.now();
+  fetch('https://api.github.com/repos/Lukas-Riha/pokemon-go-app/releases/latest').then(function(o){return o.json();}).then(function(v){
+    APLIKACE=Math.max(APLIKACE,+String(v.tag_name).split('-')[1]||0);$('bPostava').classList.toggle('nova',vyslaNova());
+    if($('oPostava').classList.contains('otevrene'))nastaveni();
+  }).catch(function(){aplikaceKdy=0;});               // bez internetu se zeptá při dalším návratu
+}
+document.addEventListener('visibilitychange',hlidejAplikaci);hlidejAplikaci();
 function nastaveni(){
   vyberZ($('nSvetlo'),[['auto','Podle slunce'],['den','Světlá'],['noc','Tmavá']],nast('svetlo')||'auto',function(v){nast('svetlo',v);podklad();nastaveni();});
   vyberZ($('nDisplej'),[['sviti','Svítí pořád'],['zhasne','Zhasne sám']],nast('displej')||'sviti',function(v){nast('displej',v);nezhasinej();nastaveni();});
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
-  var stara=!!window.NavigaceApp&&!NavigaceApp.vyrez;    // aplikace se sama neaktualizuje
+  var stara=vyslaNova();
   $('nAplikace').style.display=stara||android&&!window.NavigaceApp?'':'none';
-  $('nAplikace').children[0].textContent=stara?'Máš starší aplikaci':'Aplikace pro telefon';
-  $('nAplikace').children[1].textContent=stara?'Nová v malém okénku ukáže mapku, kde je která zastávka kolem tebe. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
+  $('nAplikace').children[0].textContent=stara?'Vyšla nová verze 1.'+APLIKACE:'Aplikace pro telefon';
+  $('nAplikace').children[1].textContent=stara?'Stáhni ji a nainstaluj přes tuhle, trasy i postup zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
   $('bAplikace').textContent=stara?'Stáhnout novou verzi':'Stáhnout aplikaci';$('nPlocha').style.display=vApce||android?'none':'';
   var umi=!!(window.NavigaceApp&&NavigaceApp.okenko);$('nOkenkoVse').style.display=umi?'':'none';$('nKrizek').style.display=umi&&NavigaceApp.pauza?'':'none';$('bSchovat').style.display=umi&&NavigaceApp.schovat?'':'none';
   var mapka=umi&&!!NavigaceApp.vyrez;$('nVyrezVse').style.display=mapka?'':'none';
@@ -744,14 +762,14 @@ $('bSchovat').onclick=function(){
   if(!S.bezi||!S.poradi.length){hlaska(S.poradi.length?'Nejdřív spusť trasu, okénko pak má co ukazovat.':'Trasa je celá, okénko už nemá co ukazovat.');return;}
   $('oPostava').classList.remove('otevrene');NavigaceApp.schovat();
 };
-$('bPostava').onclick=function(){karta(false);nastaveni();};
+$('bPostava').onclick=function(){karta(false);nastaveni();$('oPostava').firstElementChild.scrollTop=0;hlidejAplikaci();};
 $('bPlocha').onclick=function(){
   if(instalace){instalace.prompt();instalace=null;}else hlaska('V nabídce prohlížeče ⋮ vyber „Přidat na plochu“.');
 };
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='f280be40';                                   // otisk doplní nahrávání
+var VERZE='e108f7dd';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
