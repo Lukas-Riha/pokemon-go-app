@@ -42,13 +42,14 @@ public class Mapa extends Activity {
     static final String CESTA = "/pokemon-go-app/";
     static final String ADRESA = "https://" + WEB + CESTA + "navigace/#dnes";
     static volatile boolean vidno;
+    static Mapa ja;                         // i schovaná mapa umí spočítat cestu po ulicích
     private WebView web;
     private String adresa = ADRESA;         // rozdělaná trasa, kdyby se mapa musela načíst znovu
     private boolean nenacteno;             // stránka nešla stáhnout, zkouší se znovu
     private volatile boolean nase;          // most do aplikace smí používat jen naše stránka
 
     @Override protected void onCreate(Bundle stav) {
-        super.onCreate(stav);
+        super.onCreate(stav); ja = this;
         if (stav != null) adresa = stav.getString("adresa", ADRESA);
         else if (Pruvodce.pamet(this).contains("zavreno")) adresa = Pruvodce.pamet(this).getString("adresa", ADRESA);   // po zavření křížkem se vrátí ke stejné trase
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -113,6 +114,11 @@ public class Mapa extends Activity {
         new AlertDialog.Builder(this).setTitle("Okénko přes ostatní aplikace?")
             .setMessage("Když mapu schováš, zůstane na displeji malé okénko s další zastávkou, směrem a vzdáleností. V dalším kroku u Navigace zapni povolení.")
             .setPositiveButton("Povolit", (d, i) -> povolOkenko()).setNegativeButton("Teď ne", (d, i) -> p.edit().putBoolean("okenko", false).apply()).show();
+    }
+
+    /** Poloha pro schovanou stránku, která si ji sama v tu chvíli nezjišťuje. Zpátky pošle trasu, jen když se na ní něco mění. */
+    void poloha(android.location.Location l) {
+        if (nase && web != null) web.evaluateJavascript("window.__poloha&&__poloha(" + l.getLatitude() + "," + l.getLongitude() + "," + l.getAccuracy() + ")", null);
     }
 
     private void povolOkenko() { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
@@ -181,22 +187,34 @@ public class Mapa extends Activity {
 
     private String kdeJe() { String u = web.getUrl(); return u != null && jeNase(Uri.parse(u)) ? u : adresa; }
 
-    @Override protected void onDestroy() { hlidac.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (ja == this) ja = null; hlidac.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
 
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else if (!isInMultiWindowMode()) moveTaskToBack(true); }   // na půl obrazovky by tím navigace zmizela
 
     /** Tohle vidí stránka jako window.NavigaceApp. */
     private class Most {
         private SharedPreferences pamet() { return Pruvodce.pamet(Mapa.this); }
-        @JavascriptInterface public void trasa(String json) { if (!nase) return; pamet().edit().putString("trasa", json).apply(); runOnUiThread(Mapa.this::pruvodce); }
+        @JavascriptInterface public void trasa(String json) { if (!nase) return; pamet().edit().putString("trasa", json).apply(); runOnUiThread(() -> { pruvodce(); if (Pruvodce.ja != null) Pruvodce.ja.novaTrasa(); }); }
+        /** Otevřelo mapu plus v okénku? */
+        @JavascriptInterface public boolean pridat() {
+            if (!nase || !pamet().getBoolean("pridat", false)) return false;
+            pamet().edit().remove("pridat").apply(); return true;
+        }
         @JavascriptInterface public void oprava(double o) { if (nase && Math.abs(o) < 3600) Smer.oprava = (float) (o % 360); }
         /** Má displej při otevřené mapě svítit pořád, nebo zhasnout jako jindy? */
         @JavascriptInterface public void displej(boolean sviti) {
             if (!nase) return;
             runOnUiThread(() -> { if (sviti) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
         }
-        @JavascriptInterface public String hotove() { return vyber("hotove"); }
-        @JavascriptInterface public String stopa() { return vyber("stopa"); }
+        @JavascriptInterface public String hotove() {
+            if (!nase) return "[]";
+            synchronized (Pruvodce.class) {
+                String s = pamet().getString("hotove", "[]");
+                pamet().edit().remove("hotove").apply();
+                return s;
+            }
+        }
+        @JavascriptInterface public String stopa() { return nase ? Pruvodce.vezmiStopu(Mapa.this) : "[]"; }
         /** Ukončil někdo trasu tlačítkem v oznámení? */
         @JavascriptInterface public boolean ukonceno() {
             if (!nase || !pamet().getBoolean("ukonceno", false)) return false;
@@ -254,12 +272,6 @@ public class Mapa extends Activity {
             if (!nase || data.length() > 500000 || !data.startsWith("data:image/png;base64,")) return;
             try (FileOutputStream o = new FileOutputStream(Pruvodce.soubor(Mapa.this, klic))) { o.write(Base64.decode(data.substring(22), Base64.DEFAULT)); }
             catch (IOException | IllegalArgumentException e) { Pruvodce.soubor(Mapa.this, klic).delete(); }
-        }
-        private String vyber(String klic) {
-            if (!nase) return "[]";
-            String s = pamet().getString(klic, "[]");
-            pamet().edit().remove(klic).apply();
-            return s;
         }
         @JavascriptInterface public String schranka() {
             if (!nase) return "";

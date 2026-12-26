@@ -34,7 +34,11 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +57,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private Smer kam = new Smer();
     private String ohlaseno = "", naposled = "";
     private long casOznameni;
-    private boolean posloucham, vPopredi, otoceno;
+    private boolean posloucham, vPopredi, sviti, zmena;   // svítí displej; oznámení ještě neukazuje poslední stav
     private final BroadcastReceiver displej = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { senzory(); obnov(true); naOkenko(); }
     };
@@ -119,7 +123,21 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
     }
 
-    private void nacti() { try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); } }
+    private void nacti() {
+        try { trasa = new JSONObject(pamet(this).getString("trasa", "{}")); } catch (JSONException e) { trasa = new JSONObject(); }
+        synchronized (Pruvodce.class) {      // co jsi odškrtl v okénku a mapa o tom ještě neví, se nesmí vrátit
+            String h = pamet(this).getString("hotove", "[]"); JSONArray a = trasa.optJSONArray("stanice");
+            for (int i = a == null ? -1 : a.length() - 1; i >= 0; i--) if (h.contains("\"" + a.optJSONObject(i).optString("id") + "\"")) { a.remove(i); try { trasa.put("hotovo", trasa.optInt("hotovo") + 1); } catch (JSONException e) { /* číslo jde uložit vždycky */ } }
+        }
+    }
+
+    /** Schovaná mapa poslala novou podobu trasy: jiné pořadí nebo čáru od místa, kde jsi teď. */
+    void novaTrasa() {
+        if (Mapa.vidno || !posloucham) return;
+        nacti(); naposled = "";
+        if (dalsi() == null) { konec(); return; }
+        obnov(true); naOkenko();
+    }
     /** Je okénko opravdu na displeji? */
     boolean okenkoVidet() { return okenko != null && okenko.videt(); }
 
@@ -135,7 +153,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
     private void prestan() {
         if (okenko != null) okenko.schovej();
-        okenko = null; ulice = null; tady = null; kam = new Smer();
+        okenko = null; ulice = null; tady = nakresleno = zeptano = null; kam = new Smer();
         if (!posloucham) return;
         posloucham = false;
         unregisterReceiver(displej);
@@ -149,21 +167,33 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_SCREEN_OFF); registerReceiver(displej, f);
         senzory();
         if (!posloucham) return;
-        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)), this::zavri);
+        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)), this::pridat, this::zavri);
         obnov(true);
     }
 
-    /** Se zhasnutým displejem stačí poloha po pěti vteřinách (kvůli zavibrování) a kompas není potřeba vůbec: šetří to baterii. */
+    /** Plus v okénku: otevře mapu rovnou s oknem Nový bod; po přidání se zase schová. */
+    private void pridat() {
+        pamet(this).edit().putBoolean("pridat", true).apply();
+        startActivity(new Intent(this, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
+
+    /** Se zhasnutým displejem stačí poloha po deseti vteřinách (kvůli zavibrování) a kompas není potřeba vůbec: šetří to baterii. */
     private void senzory() {
-        boolean sviti = getSystemService(PowerManager.class).isInteractive();
-        long po = sviti ? 2000 : 5000;
+        sviti = getSystemService(PowerManager.class).isInteractive();
+        long po = sviti ? 2000 : 10000; float kus = sviti ? 0 : 3;   // při svícení chodí i vestoje, ať je poznat, že stojíš, a směr se nezpožďuje
         LocationManager lm = getSystemService(LocationManager.class);
         try {
             if (tady == null) tady = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER))   // bez vyžádané přesnosti by poloha chodila jen občas
-                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(po).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(3).build(), getMainExecutor(), this);
-            else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, po, 3, this);
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(po).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateDistanceMeters(kus).build(), getMainExecutor(), this);
+            else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, po, kus, this);
         } catch (SecurityException e) { konec(); return; }
+        kompas();
+    }
+
+    private long casKompasu;
+    private void kompas() {
+        casKompasu = SystemClock.elapsedRealtime();
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         sm.unregisterListener(this);
@@ -179,32 +209,57 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     @Override public void onLocationChanged(Location l) {
         if (!posloucham) return;
         tady = l;
-        kam.poloha(l);
-        try {                                // stopa pro mapu, ať po návratu sedí ušlé kilometry
-            if (l.getAccuracy() <= 40) {
-                JSONArray a = new JSONArray(pamet(this).getString("stopa", "[]"));
-                JSONArray p = a.length() > 0 ? a.getJSONArray(a.length() - 1) : null;
-                if (a.length() < 5000 && (p == null || metru(p.getDouble(0), p.getDouble(1), l.getLatitude(), l.getLongitude()) >= 10)) {
-                    a.put(new JSONArray().put(l.getLatitude()).put(l.getLongitude()).put((double) l.getAccuracy()).put(System.currentTimeMillis()));
-                    pamet(this).edit().putString("stopa", a.toString()).apply();
-                }
-            }
-        } catch (JSONException e) { pamet(this).edit().remove("stopa").apply(); }
+        boolean jinam = kam.poloha(l);
+        if (sviti && !kam.kompasZije() && SystemClock.elapsedRealtime() - casKompasu > 10000) kompas();   // telefon ho přestal posílat: přihlásit znovu
+        zapisStopu(l);
         JSONObject s = dalsi();
         if (s != null && !Mapa.vidno && metru(l.getLatitude(), l.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20) && !ohlaseno.equals(s.optString("id"))) {
             ohlaseno = s.optString("id");
             if (trasa.optBoolean("vibrace", true)) getSystemService(Vibrator.class).vibrate(VibrationEffect.createWaveform(new long[]{0, 140, 90, 140}, -1));
         }
-        obnov(true);
-        naOkenko();
+        if (sviti && s != null) zeptejSeMapy(l, s);
+        if (jinam || nakresleno == null || nakresleno.distanceTo(l) >= 3) { nakresleno = l; zmena = true; naOkenko(); }   // když stojíš, není co překreslovat
+        if (zmena) obnov(false);
+    }
+
+    private Location nakresleno, zeptano;    // kde jsi byl při posledním překreslení a při posledním dotazu na mapu
+    private long casDotazu;
+    /** Cestu po ulicích umí jen mapa. Když je něco dalšího blíž než zastávka, ke které se jde, nebo jsi sešel z čáry, dostane polohu a trasu případně srovná. */
+    private void zeptejSeMapy(Location l, JSONObject prvni) {
+        if (Mapa.ja == null || l.getAccuracy() > 30 || SystemClock.elapsedRealtime() - casDotazu < 20000 || zeptano != null && zeptano.distanceTo(l) < 8) return;
+        JSONArray a = trasa.optJSONArray("stanice"); double blizko = Math.min(150, metru(l.getLatitude(), l.getLongitude(), prvni.optDouble("la"), prvni.optDouble("lo")) - 15);
+        boolean ptat = cesta(l.getLatitude(), l.getLongitude(), prvni)[2] > 35;
+        for (int i = 1; !ptat && i < a.length(); i++) ptat = metru(l.getLatitude(), l.getLongitude(), a.optJSONObject(i).optDouble("la"), a.optJSONObject(i).optDouble("lo")) < blizko;
+        if (!ptat) return;
+        casDotazu = SystemClock.elapsedRealtime(); zeptano = l;
+        Mapa.ja.poloha(l);
+    }
+
+    private Location stopa;
+    private static File souborStopy(Context c) { return new File(c.getFilesDir(), "stopa.txt"); }
+    /** Stopa pro mapu, ať po návratu sedí ušlé kilometry. Jen se připisuje na konec souboru. */
+    private void zapisStopu(Location l) {
+        if (l.getAccuracy() > 40 || stopa != null && stopa.distanceTo(l) < 10) return;
+        stopa = l;
+        synchronized (Pruvodce.class) {
+            try (FileOutputStream o = new FileOutputStream(souborStopy(this), true)) { o.write(("[" + l.getLatitude() + "," + l.getLongitude() + "," + l.getAccuracy() + "," + System.currentTimeMillis() + "],").getBytes("UTF-8")); }
+            catch (IOException e) { /* plný telefon: chybět budou jen kilometry */ }
+        }
+    }
+    /** Předá stopu mapě a smaže ji. */
+    static synchronized String vezmiStopu(Context c) {
+        File f = souborStopy(c); byte[] b = new byte[(int) f.length()];
+        try (DataInputStream i = new DataInputStream(new FileInputStream(f))) { i.readFully(b); } catch (IOException e) { return "[]"; }
+        f.delete();
+        return "[" + new String(b, 0, Math.max(0, b.length - 1)) + "]";
     }
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
     @Override public void onProviderEnabled(String p) { }
     @Override public void onProviderDisabled(String p) { }
 
     @Override public void onSensorChanged(SensorEvent e) {
-        if (kam.telefon(e.values)) { otoceno = true; naOkenko(); }   // dokud se směr nezmění, není co překreslovat
-        if (otoceno && SystemClock.elapsedRealtime() - casOznameni >= 2500) { otoceno = false; obnov(false); }
+        if (kam.telefon(e.values)) { zmena = true; naOkenko(); }   // dokud se směr nezmění, není co překreslovat
+        if (zmena) obnov(false);
     }
     @Override public void onAccuracyChanged(Sensor s, int p) { }
 
@@ -213,14 +268,16 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private void hotovo() {
         JSONArray a = trasa.optJSONArray("stanice");
         if (a == null || a.length() == 0) return;
-        try {
-            JSONArray h = new JSONArray(pamet(this).getString("hotove", "[]"));
-            h.put(a.getJSONObject(0).get("id"));
-            a.remove(0);
-            trasa.put("hotovo", trasa.optInt("hotovo") + 1);
-            pamet(this).edit().putString("hotove", h.toString()).putString("trasa", trasa.toString()).apply();
-        } catch (JSONException e) { /* poškozený záznam: mapa si po návratu pošle nový */ }
-        naposled = "";
+        synchronized (Pruvodce.class) {
+            try {
+                JSONArray h = new JSONArray(pamet(this).getString("hotove", "[]"));
+                h.put(a.getJSONObject(0).get("id"));
+                a.remove(0);
+                trasa.put("hotovo", trasa.optInt("hotovo") + 1);
+                pamet(this).edit().putString("hotove", h.toString()).putString("trasa", trasa.toString()).apply();
+            } catch (JSONException e) { /* poškozený záznam: mapa si po návratu pošle nový */ }
+        }
+        naposled = ""; casDotazu = 0; zeptano = null;   // odsud může být nejblíž něco jiného
     }
 
     static double metru(double a1, double o1, double a2, double o2) {
@@ -228,10 +285,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         return Math.hypot(x, y);
     }
 
-    /** {metry po cestě, azimut kam teď jít} */
+    /** {metry po cestě, azimut kam teď jít, jak daleko jsi od čáry} */
     static double[] cesta(double la, double lo, JSONObject s) {
         double cla = s.optDouble("la"), clo = s.optDouble("lo"), kx = 111320 * Math.cos(Math.toRadians(la)), ky = 111320;
-        double tx = (clo - lo) * kx, ty = (cla - la) * ky, delka = Math.hypot(tx, ty);
+        double tx = (clo - lo) * kx, ty = (cla - la) * ky, delka = Math.hypot(tx, ty), vedle = 0;
         JSONArray c = s.optJSONArray("cara");
         int n = c == null ? 0 : c.length();
         if (n > 1) {
@@ -243,6 +300,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
                 double qx = x[i] + dx * t, qy = y[i] + dy * t, d = Math.hypot(qx, qy);
                 if (d < nej) { nej = d; usek = i; px = qx; py = qy; }
             }
+            vedle = nej;
             double m = nej, pred = 25, ax = px, ay = py; boolean mam = false;
             for (int i = usek + 1; i < n; i++) {
                 double l = Math.hypot(x[i] - ax, y[i] - ay);
@@ -251,7 +309,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             }
             delka = m + Math.hypot((clo - lo) * kx - ax, (cla - la) * ky - ay);
         }
-        return new double[]{delka, Math.toDegrees(Math.atan2(tx, ty))};
+        return new double[]{delka, Math.toDegrees(Math.atan2(tx, ty)), vedle};
     }
 
     static String delka(double m) {
@@ -274,10 +332,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         okenko.nastav(u);
     }
 
-    private static final int OKRUH = 100, NEJVIC = 6;
+    private static final int OKRUH = 100, V_RADE = 4, NEJBLIZSICH = 6, MIMO = 3;   // první čtyři v pořadí jsou vidět vždy; do šesté se blízká bere jako obyčejná
     private boolean shluk;                   // je kolem víc zastávek
 
-    /** Co ukázat ve výřezu: zastávky do 100 m v pořadí trasy (vždy i ta, ke které se jde), a když jich kolem víc není, aspoň tři nejbližší v pořadí. */
+    /** Co ukázat ve výřezu: tu, ke které se jde, a tři další v pořadí; k tomu, co je do 100 m. Blízké, na které přijde řada až mnohem později, jsou červeně. */
     private void okoli(Okenko.Udaje u) {
         JSONArray a = trasa.optJSONArray("stanice"); int n = a.length();
         List<Integer> blizke = new ArrayList<>();
@@ -286,8 +344,11 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             if (metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= OKRUH + (shluk ? 20 : 0)) blizke.add(i);
         }
         shluk = blizke.size() > 1;
-        if (!shluk) { blizke.clear(); for (int i = 0; i < Math.min(3, n); i++) blizke.add(i); }
-        else if (blizke.get(0) != 0) blizke.add(0, 0);
+        List<Integer> mimo = new ArrayList<>();
+        for (int i : blizke) if (i >= NEJBLIZSICH) mimo.add(i);
+        mimo.sort((p, q) -> Double.compare(odeMe(a, p), odeMe(a, q)));
+        List<Integer> vidim = new ArrayList<>(); for (int i = 0; i < Math.min(V_RADE, n); i++) vidim.add(i);
+        for (int i : blizke) if (i >= V_RADE && i < NEJBLIZSICH) vidim.add(i);
         String kdy = pamet(this).getString("vyrez", "sam");
         u.rozbal = kdy.equals("porad") || shluk && kdy.equals("sam"); u.vimKde = tady != null; u.smer = mirim; u.dosah = (float) a.optJSONObject(0).optDouble("dosah", 20);
         u.body = new ArrayList<>(); u.cary = new ArrayList<>(); u.potom = n > 1 ? bod(a, 0, 1) : null;
@@ -297,14 +358,17 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             double[] s = ulice.stred(); u.uliceX = vychod(s[1]); u.uliceY = sever(s[0]);
         }
         int konec = 0;
-        for (int k = 0; k < Math.min(NEJVIC, blizke.size()); k++) { u.body.add(bod(a, konec, blizke.get(k))); konec = blizke.get(k); }
-        for (int i = 0; tady != null && i <= Math.min(konec, 12); i++) {
+        for (int i : vidim) { u.body.add(bod(a, konec, i)); konec = i; }
+        int misto = Math.min(V_RADE, u.body.size());   // v seznamu hned za nejbližšími v pořadí
+        for (int i : mimo.subList(0, Math.min(MIMO, mimo.size()))) { Vyrez.Bod b = bod(a, i, i); b.mimo = true; b.kus = "blízko"; u.body.add(misto++, b); }
+        for (int i = 0; tady != null && i <= konec; i++) {
             JSONArray c = a.optJSONObject(i).optJSONArray("cara"); if (c == null || c.length() < 2) continue;
             float[] f = new float[c.length() * 2];
             for (int k = 0; k < c.length(); k++) { JSONArray q = c.optJSONArray(k); f[2 * k] = vychod(q.optDouble(1)); f[2 * k + 1] = sever(q.optDouble(0)); }
             u.cary.add(f);
         }
     }
+    private double odeMe(JSONArray a, int i) { return metru(tady.getLatitude(), tady.getLongitude(), a.optJSONObject(i).optDouble("la"), a.optJSONObject(i).optDouble("lo")); }
     private float vychod(double lo) { return (float) ((lo - tady.getLongitude()) * 111320 * Math.cos(Math.toRadians(tady.getLatitude()))); }
     private float sever(double la) { return (float) ((la - tady.getLatitude()) * 111320); }
 
@@ -312,7 +376,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private Vyrez.Bod bod(JSONArray a, int od, int i) {
         JSONObject s = a.optJSONObject(i); Vyrez.Bod b = new Vyrez.Bod(); int m = 0;
         for (int k = od + 1; k <= i; k++) { int x = a.optJSONObject(k).optInt("m", -1); if (x < 0) { m = -1; break; } m += x; }
-        b.obr = obrazek(s); b.kratce = s.optString("kratce", s.optString("nazev")); b.kus = m < 0 ? "" : m < 5 ? "na místě" : "+" + delka(Math.max(m, 10));
+        b.cislo = i + 1; b.obr = obrazek(s); b.kratce = s.optString("kratce", s.optString("nazev")); b.kus = m < 0 ? "" : m < 5 ? "na místě" : "+" + delka(Math.max(m, 10));
         if (tady != null) { b.x = vychod(s.optDouble("lo")); b.y = sever(s.optDouble("la")); }
         return b;
     }
@@ -329,7 +393,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         double[] c = cesta(tady.getLatitude(), tady.getLongitude(), s);
         vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
         // telefon v ruce: podle toho, kam míří; v kapse nebo v autě: podle toho, kam se pohybuješ
-        boolean vRuce = getSystemService(PowerManager.class).isInteractive() && tady.getSpeed() < 3;
+        boolean vRuce = sviti && tady.getSpeed() < 3;
         mirim = tady.hasBearing() && tady.getSpeed() > 0.8f && !vRuce ? tady.getBearing() : kam.ted();
         if (!Float.isNaN(mirim)) { uhel = (float) (((c[1] - mirim) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
         metry = vDosahu ? "V dosahu" : delka(c[0]);
@@ -339,7 +403,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private void obnov(boolean hned) {
         JSONObject s = dalsi();
         long ted = SystemClock.elapsedRealtime();
-        if (s == null || Mapa.vidno || ted - casOznameni < (hned ? 900 : 2500)) return;
+        // když je vidět okénko nebo je displej zhasnutý, na oznámení se nikdo nedívá a každé překreslení stojí baterku
+        long pauza = hned ? 900 : !sviti ? 30000 : okenkoVidet() ? 8000 : 2500;
+        if (s == null || Mapa.vidno || ted - casOznameni < pauza) return;
+        zmena = false;
         spocti(s);
         String nove = nadpis + s.optString("id");
         if (nove.equals(naposled)) return;

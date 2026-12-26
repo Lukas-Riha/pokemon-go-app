@@ -23,7 +23,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.List;
 
-/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Šířku má stálou, rozbaluje se jen dolů: samo o mapku a seznam, když je kolem víc zastávek, klepnutím i o Hotovo; dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
+/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Šířku má stálou, rozbaluje se jen dolů: samo o mapku a seznam, když je kolem víc zastávek, klepnutím i o Hotovo a plus; dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
 class Okenko {
     private static final int PODKLAD = 0xF2172B36, HRANA = 0xFF4E8B7C, SVETLA = 0xFF97F0D0, CERVENA = 0xFFD63A45;
     private final Context c;
@@ -32,7 +32,8 @@ class Okenko {
     private static final int SIRKA = 156, RADKU = 5;
     private final LinearLayout koren;
     private final ImageView ikona, sipka;
-    private final TextView dalka, nazev, cislo, postup, hotovo;
+    private final TextView dalka, nazev, cislo, postup;
+    private final LinearLayout tlacitka;     // Hotovo a plus
     private final Vyrez vyrez;
     private final FrameLayout mapka;         // výřez a na něm tlačítka + a −
     private final Radek pak;                 // zavřené okénko: jedna další zastávka
@@ -42,6 +43,7 @@ class Okenko {
     private boolean velke, pridano;
     private int domaX, domaY;                // kam okénko patří; rozbalené se u kraje displeje posune a pak se sem vrátí
     private Udaje udaje;
+    private Boolean sviti;
     private final FrameLayout krizek;        // cíl pro zavření, vidět je jen při přetahování
     private final TextView kolecko;
     private boolean krizekPridan, nadKrizkem;
@@ -57,8 +59,8 @@ class Okenko {
     /** Řádek „číslo, ikonka, jméno, o kolik dál“. */
     private class Radek {
         final LinearLayout v = new LinearLayout(c); final TextView cislo = text(SVETLA, true), jm = text(0xFFDCE9E9, false), kus = text(0xFF9DB6B6, false); final ImageView obr = new ImageView(c);
-        Radek(String c0) {
-            v.setGravity(Gravity.CENTER_VERTICAL); jm.setEllipsize(TextUtils.TruncateAt.END); cislo.setText(c0);
+        Radek() {
+            v.setGravity(Gravity.CENTER_VERTICAL); jm.setEllipsize(TextUtils.TruncateAt.END); cislo.setText("pak");
             for (TextView x : new TextView[]{cislo, jm, kus}) x.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             v.addView(cislo); v.addView(obr, rozmer(16, 16, 4)); LinearLayout.LayoutParams l = rozmer(0, 0, 4); l.width = 0; l.height = LinearLayout.LayoutParams.WRAP_CONTENT; l.weight = 1; v.addView(jm, l);
             LinearLayout.LayoutParams k = rozmer(0, 0, 4); k.width = k.height = LinearLayout.LayoutParams.WRAP_CONTENT; v.addView(kus, k);
@@ -68,13 +70,15 @@ class Okenko {
             v.setVisibility(b == null ? View.GONE : View.VISIBLE);
             if (b == null) return;
             obrazek(obr, b.obr); napis(jm, b.kratce); napis(kus, b.kus);
+            if (this != pak) napis(cislo, b.cislo + "");
+            if (cislo.getCurrentTextColor() != (b.mimo ? 0xFFFF8A8D : SVETLA)) { cislo.setTextColor(b.mimo ? 0xFFFF8A8D : SVETLA); kus.setTextColor(b.mimo ? 0xFFFF8A8D : 0xFF9DB6B6); }
         }
     }
 
     static boolean chce(Context c) { return Pruvodce.pamet(c).getBoolean("okenko", true) && Settings.canDrawOverlays(c); }
 
     @SuppressLint("ClickableViewAccessibility")
-    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo, Runnable poZavreni) {
+    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo, Runnable poPlus, Runnable poZavreni) {
         this.c = c;
         wm = c.getSystemService(WindowManager.class);
         koren = new LinearLayout(c); koren.setOrientation(LinearLayout.VERTICAL);
@@ -91,18 +95,22 @@ class Okenko {
         LinearLayout.LayoutParams tl = rozmer(0, 0, 6); tl.width = 0; tl.height = LinearLayout.LayoutParams.WRAP_CONTENT; tl.weight = 1;
         radek.addView(sCislem, rozmer(30, 30, 0)); radek.addView(texty, tl); radek.addView(sipka, rozmer(26, 26, 4));
         koren.addView(radek);
-        pak = new Radek("pak");
+        pak = new Radek();
         vyrez = new Vyrez(c);
         LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)); vl.topMargin = dp(6);
         mapka = new FrameLayout(c); mapka.addView(vyrez); koren.addView(mapka, vl);
         tlacitko("+", 0, true); tlacitko("−", 32, false);
-        for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek("" + (i + 2));
+        for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek();
         postup = text(0xFF9DB6B6, false); postup.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
-        hotovo = text(0xFF052E2A, true); hotovo.setText("✓  Hotovo"); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        TextView hotovo = text(0xFF052E2A, true); hotovo.setText("✓ Hotovo"); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
         hotovo.setOnClickListener(v -> { zvetsi(false); poHotovo.run(); });
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)); hl.topMargin = dp(6); koren.addView(hotovo, hl);
+        TextView plus = text(0xFFFFFFFF, true); plus.setText("+"); plus.setGravity(Gravity.CENTER); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24); plus.setContentDescription("Přidat bod");
+        GradientDrawable pz = new GradientDrawable(); pz.setColor(0xFF294754); pz.setStroke(dp(1), HRANA); pz.setCornerRadius(dp(14)); plus.setBackground(pz);
+        plus.setOnClickListener(v -> { zvetsi(false); poPlus.run(); });
+        tlacitka = new LinearLayout(c); LinearLayout.LayoutParams sh = rozmer(0, 46, 0); sh.width = 0; sh.weight = 1; tlacitka.addView(hotovo, sh); tlacitka.addView(plus, rozmer(44, 46, 6));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); hl.topMargin = dp(6); koren.addView(tlacitka, hl);
         p = new WindowManager.LayoutParams(dp(SIRKA), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT; p.setTitle("NavigaceOkenko");
@@ -203,7 +211,7 @@ class Okenko {
     }
 
     private static void napis(TextView t, String s) { if (!TextUtils.equals(t.getText(), s)) t.setText(s); }
-    private static void obrazek(ImageView v, Bitmap b) { if (b == null) v.setVisibility(View.GONE); else { v.setVisibility(View.VISIBLE); v.setImageBitmap(b); } }
+    private static void obrazek(ImageView v, Bitmap b) { if (b == null) v.setVisibility(View.GONE); else { v.setVisibility(View.VISIBLE); if (v.getTag() != b) { v.setTag(b); v.setImageBitmap(b); } } }   // stejný obrázek by se jen zbytečně překreslil
 
     private void ukaz() {
         boolean otevrene = velke || udaje.rozbal; int n = udaje.body.size();
@@ -214,10 +222,12 @@ class Okenko {
         if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah, udaje.ulice, udaje.uliceX, udaje.uliceY);
         for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i + 1 < n ? udaje.body.get(i + 1) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
-        hotovo.setVisibility(velke ? View.VISIBLE : View.GONE);
+        tlacitka.setVisibility(velke ? View.VISIBLE : View.GONE);
         sipka.setVisibility(Float.isNaN(udaje.uhel) ? View.INVISIBLE : View.VISIBLE);
         if (!Float.isNaN(udaje.uhel)) sipka.setRotation(udaje.uhel);
-        ram.setStroke(dp(udaje.blizko ? 2 : 1), udaje.blizko ? SVETLA : HRANA); dalka.setTextColor(udaje.blizko ? SVETLA : 0xFFFFFFFF);   // v dosahu se jen rozsvítí
+        if (sviti != null && sviti == udaje.blizko) return;
+        sviti = udaje.blizko;                // v dosahu se jen rozsvítí
+        ram.setStroke(dp(sviti ? 2 : 1), sviti ? SVETLA : HRANA); dalka.setTextColor(sviti ? SVETLA : 0xFFFFFFFF);
     }
 
     void nastav(Udaje u) {

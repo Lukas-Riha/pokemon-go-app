@@ -35,6 +35,13 @@ jsem 16.6600 49.2400; set -- $(mira); W=$1; H=$2; echo "o samotě ${W}x$H"; adb 
 jsem $M; set -- $(mira); echo "mezi zastávkami $1x$2"; adb exec-out screencap -p > snimky/v2-vic.png
 [ "$1" = "$W" ] && [ "$2" -gt $((H*2)) ]; zkus "mezi zastávkami se okénko samo rozbalí dolů a nerozšíří se" $?
 S1=$(stred); set -- $S1; adb shell input tap $1 $2; sleep 2; set -- $(mira); echo "po klepnutí $1x$2"; adb exec-out screencap -p > snimky/v3-hotovo.png; [ "$1" = "$W" ] && [ "$2" -gt $((H*2+100)) ]; zkus "klepnutím přibude Hotovo, šířka zůstane" $?
+# plus vedle Hotovo otevře mapu rovnou s oknem Nový bod; po zavření se zase ukáže to, co bylo pod okénkem
+novy(){ node strana.mjs 'document.getElementById("oVlozit").classList.contains("otevrene")' | grep -q "true$"; }
+vpredu(){ adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -q "$B/.Mapa"; }
+set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $(($3-75)) $(($4-75)); sleep 5; vpredu && novy; zkus "plus v okénku otevře okno Nový bod" $?; adb exec-out screencap -p > snimky/v11-plus.png
+node strana.mjs 'document.getElementById("sour").value="49.20300, 16.60700",document.getElementById("bHned").click(),1'; sleep 4; ! vpredu && je; zkus "po přidání bodu se mapa schová a okénko je zpátky" $?
+adb exec-out screencap -p > snimky/v12-po-plusu.png
+otevri; sleep 3; node strana.mjs 'document.getElementById("bZpet").click(),1'; domu; je
 sleep 9; jsem 16.6600 49.2400; set -- $(mira); echo "zase o samotě $1x$2"; [ "$2" = "$H" ]; zkus "o samotě se zase zavře" $?
 # + a − v rohu mapky jen mění přiblížení, nic neotevřou
 jsem $M; set -- $(ram | grep -oE '[0-9]+'); PX=$(($3-60)); MX=$(($3-144)); PY=$(($2+160)); H1=$(($4-$2)); adb exec-out screencap -p > snimky/v6-ulice.png
