@@ -27,7 +27,7 @@ otevri; sleep 4; adb shell input keyevent BACK; je; zkus "i tlačítkem zpět" $
 otevri; sleep 4; node strana.mjs 'NavigaceApp.okenko(false),document.getElementById("bPostava").click(),document.getElementById("bSchovat").click(),1'; je; zkus "tlačítko v Nastavení mapu schová a okénko ukáže, i když bylo vypnuté" $?
 # když je kolem víc zastávek, okénko se samo rozbalí dolů o mapku a seznam, šířka zůstane
 stred(){ set -- $(ram | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$((($1+$3)/2)) $((($2+$4)/2))"; }
-misto(){ node strana.mjs "(()=>{const b=NAV_DEN.body,d=(p,q)=>Math.hypot((p[0]-q[0])*111320,(p[1]-q[1])*72700),n=p=>b.filter(x=>d(p,x.ll)<85).length;const k=b.map(x=>x.ll).filter(p=>n(p)<=6).sort((p,q)=>n(q)-n(p))[0];return k[1]+' '+k[0]+' '+n(k)})()" | sed 's/.*-> //'; }
+misto(){ node strana.mjs "(()=>{const b=NAV_DEN.body.slice(0,50),d=(p,q)=>Math.hypot((p[0]-q[0])*111320,(p[1]-q[1])*72700),n=p=>b.filter(x=>d(p,x.ll)<85).length;const k=b.map(x=>x.ll).filter(p=>n(p)<=6).sort((p,q)=>n(q)-n(p))[0];return k[1]+' '+k[0]+' '+n(k)})()" | sed 's/.*-> //'; }
 jsem(){ for i in $(seq 9); do adb emu geo fix $1 $2 >/dev/null; sleep 1; done; }
 mira(){ set -- $(ram | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$(($3-$1)) $(($4-$2))"; }
 M=$(misto); echo "víc zastávek je u: $M"
