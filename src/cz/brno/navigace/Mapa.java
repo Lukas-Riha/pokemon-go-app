@@ -232,6 +232,10 @@ public class Mapa extends Activity {
         /** Kdy se v okénku rozbalí mapka se zastávkami kolem: sam (když je jich víc), porad, klepnuti. */
         @JavascriptInterface public void vyrez(String kdy) { if (nase) pamet().edit().putString("vyrez", kdy).apply(); }
         @JavascriptInterface public String vyrezStav() { return pamet().getString("vyrez", "sam"); }
+        /** Číslo verze; stránka podle něj pozná, že vyšla novější. */
+        @JavascriptInterface public int verze() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return 0; }
+        }
         /** Otisk uložené sítě ulic; stránka ji pošle, jen když je jiná. */
         @JavascriptInterface public String uliceStav() { return Ulice.soubor(Mapa.this).exists() ? pamet().getString("ulice", "") : ""; }
         @JavascriptInterface public void ulice(String otisk, String data) {
