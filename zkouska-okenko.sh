@@ -45,8 +45,8 @@ python3 - <<'PY'
 from PIL import Image
 import sys
 b=[Image.open('snimky/%s.png'%x).convert('RGB').crop((30,560,400,860)) for x in ('v6-ulice','v7-plus','v8-minus')]
-ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # v kruhu dosahu jsou o kousek světlejší;print('bodů ulic',ulic)
-sys.exit(0 if min(ulic)>150 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
+ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # počítají se i tlačítka, proto rozhoduje, že po oddálení ulic přibude;print('bodů ulic',ulic)
+sys.exit(0 if ulic[2]>ulic[1]+2000 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
 PY
 zkus "v mapce jsou ulice a přiblížení se mění" $?
 jsem $(node strana.mjs "(()=>{const b=NAV_DEN.body;return (b[0].ll[1]*.7+b[1].ll[1]*.3)+' '+(b[0].ll[0]*.7+b[1].ll[0]*.3)})()" | sed 's/.*-> //'); adb exec-out screencap -p > snimky/v5-zacatek.png
