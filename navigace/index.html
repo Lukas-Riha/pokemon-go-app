@@ -386,10 +386,10 @@ function naKompas(e){
   uklidni();
 }
 // Kompas ve městě (tramvaje, auta, pouzdro) klidně lže o desítky stupňů. Průběžně se proto rovná podle toho,
-// kudy vedlo posledních 12 m chůze; mezi tím hlídá jen otočení telefonu. Stejně to počítá aplikace (Smer.java).
+// kudy vedlo posledních 12 m chůze; mezi tím hlídá jen otočení telefonu. Aplikace má navíc směr přímo z GPS (Smer.java).
 var kroky=[],vzorky={x:0,y:0,n:0},kurzPesi=null,oprava=5,srovnano=false;    // 5° = o tolik se v Brně liší magnetický sever
 // Ruka i kompas se za chůze kývou, proto se směr vyhlazuje a šipka se hne až při opravdové změně.
-// Když jdeš rovně, platí, kudy jdeš; jakmile se telefon otočí jinam, platí hned zase kompas. Stejně to má Smer.java.
+// Když jdeš rovně, platí, kudy jdeš; jakmile se telefon otočí jinam, platí hned zase kompas.
 var smer=null,hladky=null,casHladky=0,casChuze=0,podleChuze=false,dohlazeni=0;
 function natoceni(){return S.auto?kurz:smer;}
 function uklidni(){
@@ -721,7 +721,7 @@ function vyberZ(box,moznosti,ted,dej){
   box.textContent='';moznosti.forEach(function(o){var x=document.createElement('button');x.className=o[0]===ted?'on':'';x.dataset.v=o[0];x.textContent=o[1];x.onclick=function(){dej(o[0]);};box.appendChild(x);});
 }
 // Aplikace se sama neaktualizuje: porovná se její číslo s poslední vydanou verzí a novou nabídne Nastavení i tečka na jeho tlačítku.
-var APLIKACE=43,aplikaceKdy=0;                         // poslední vydaná verze; doplní ji nahrávání stránky a pak si ji zjistí sama
+var APLIKACE=46,aplikaceKdy=0;                         // poslední vydaná verze; doplní ji nahrávání stránky a pak si ji zjistí sama
 function mojeAplikace(){
   var n=window.NavigaceApp;if(!n)return 0;
   return n.verze?n.verze():n.ulice?43:n.vyrez?40:1;   // starší aplikace své číslo neřeknou, pozná se podle toho, co umí
@@ -769,7 +769,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='e108f7dd';                                   // otisk doplní nahrávání
+var VERZE='d718c83b';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
@@ -908,7 +908,9 @@ function stavCile(){
 /* ---------- úpravy pořadí ---------- */
 function zmena(f){
   S.historie.push(JSON.stringify([S.poradi,S.hotove,S.vlastni,S.posun]));if(S.historie.length>30)S.historie.shift();
-  var bylo=S.poradi.length;f();posledniCil=null;uloz();kresli();if($('oSeznam').classList.contains('otevrene'))seznam();
+  var bylo=S.poradi.length,prvni=S.poradi[0];f();posledniCil=null;
+  if(S.poradi[0]!==prvni&&S.hotove.indexOf(prvni)<0)S.drzet=S.poradi[0];   // koho dáš dopředu ty, toho samo nic nepředběhne
+  uloz();kresli();if($('oSeznam').classList.contains('otevrene'))seznam();
   if(bylo&&!S.poradi.length&&S.hotove.length>1){$('oSeznam').classList.remove('otevrene');ukonci();}   // v souhrnu je jen to, co je opravdu hotové
 }
 /* ---------- spustit a ukončit trasu ---------- */
@@ -953,6 +955,29 @@ function poCeste(ids,odkud){
   return ids;
 }
 window.__poCeste=poCeste;
+// Pořadí se hlídá i za chůze: co je blíž než zastávka, ke které se jde, a po ulicích to nestojí skoro nic navíc, jde první.
+var ZAJIZDKA=40,casBlizsi=0;
+function delkaOdMe(ids){                                 // včetně cesty od tebe k první
+  BODY.__ja={id:'__ja',t:'c',ll:poloha};delete kandPamet.__ja;
+  return usekyTrasy(['__ja'].concat(ids)).useky.reduce(function(a,u){return a+u.m;},0);
+}
+function blizsi(){
+  var prvni=S.poradi[0];
+  if(!S.bezi||S.auto||!poloha||presnost>30||S.drzet===prvni||S.poradi.length<2||!vSiti(poloha))return false;
+  var mez=Math.min(150,m(poloha,BODY[prvni].ll)-15),nej=null,cena=ZAJIZDKA;
+  S.poradi.map(function(id,i){return [m(poloha,BODY[id].ll),id,i];}).filter(function(x){return x[2]&&x[0]<mez&&BODY[x[1]].t!=='t';}).sort(function(a,b){return a[0]-b[0];}).slice(0,3).forEach(function(x){
+    var ted=S.poradi.slice(0,x[2]+2),navic=delkaOdMe([x[1]].concat(ted.filter(function(id){return id!==x[1];})))-delkaOdMe(ted);
+    if(navic<=cena){cena=navic-.1;nej=x[1];}
+  });
+  if(!nej)return false;
+  presun(nej,0);hlaska('Blíž je '+nazev(BODY[nej])+', jde se nejdřív tam. Zpět to vrátí.');
+  return true;
+}
+// schovaná mapa sama polohu nezjišťuje, pošle ji aplikace; trasa se tím srovná i v okénku
+window.__poloha=function(la,lo,p){
+  if(document.visibilityState==='visible')return;
+  poloha=[la,lo];presnost=p;vezmiZAplikace();potichu=true;if(!blizsi())stavCile();potichu=false;
+};
 $('bSrovnat').onclick=function(){
   var nove=poCeste(S.poradi,poloha),jinak=nove.filter(function(id,i){return id!==S.poradi[i];}).length;
   if(!jinak){hlaska('Zastávky už jdou tak, jak jsou po cestě.');return;}
@@ -1045,7 +1070,7 @@ function pridej(kam){
   $('sour').value='';$('jmeno').value='';$('navrhy').textContent='';
   document.querySelectorAll('#znacky input').forEach(function(x){x.checked=false;});$('oVlozit').classList.remove('otevrene');
   drzMe(false);plynule(p,16.5);
-  hlaska(daleko>3000?'Pozor, bod je '+(daleko/1000).toFixed(1).replace('.',',')+' km daleko. Zpět ho zruší.':'Zařazeno jako '+(S.poradi.indexOf(b.id)+1)+'. v pořadí');
+  hlaska(daleko>3000?'Pozor, bod je '+(daleko/1000).toFixed(1).replace('.',',')+' km daleko. Zpět ho zruší.':'Zařazeno jako '+(S.poradi.indexOf(b.id)+1)+'. v pořadí');vratSe(1200);
 }
 function zeSchranky(samo){
   if(window.NavigaceApp){var z=rozeber(NavigaceApp.schranka()||'');if(z&&!(samo===true&&$('sour').value))$('sour').value=z[0]+', '+z[1];return;}
@@ -1256,7 +1281,7 @@ $('hotovo').onclick=function(){if(!S.poradi[0])return;if(S.bezi)odskrtni(S.porad
 $('bUkoncit').onclick=ukonci;
 $('bZpet').onclick=function(){
   var h=S.historie.pop();if(!h){hlaska('Není co vracet');return;}
-  var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.posun=x[3]||{};uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});kandPamet={};posledniCil=null;uloz();kresli();
+  var x=JSON.parse(h);S.poradi=x[0];S.hotove=x[1];S.vlastni=x[2];S.posun=x[3]||{};S.drzet=S.poradi[0];uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});kandPamet={};posledniCil=null;uloz();kresli();
 };
 // Přiblížení dvěma prsty nebo kolečkem sledování nepustí, drží tě uprostřed; pustí ho až posun jedním prstem.
 function drzMe(ano){
@@ -1274,7 +1299,17 @@ $('bKompas').onclick=function(){S.sever=!S.sever;uloz();tlacitkoKompas();if(S.se
 tlacitkoKompas();
 $('bMapa').onclick=function(){nast('svetlo',faze==='noc'?'den':'noc');podklad();};
 $('bSeznam').onclick=function(){otevriPoradi(null);};
-$('bVlozit').onclick=function(){$('chyba').textContent='';$('oVlozit').classList.add('otevrene');zeSchranky(true);};
+function novyBod(){$('chyba').textContent='';$('oVlozit').classList.add('otevrene');zeSchranky(true);}
+$('bVlozit').onclick=novyBod;
+// plus v okénku: otevře se jen tohle okno a po přidání nebo zavření se vrátí to, co bylo na displeji předtím
+var zOkenka=false;
+function vratSe(za){if(!zOkenka)return;zOkenka=false;setTimeout(function(){NavigaceApp.schovat();},za);}
+function plusZOkenka(){
+  if(!window.NavigaceApp||!NavigaceApp.pridat||document.visibilityState!=='visible'||!NavigaceApp.pridat())return;
+  document.querySelectorAll('.okno.otevrene').forEach(function(x){x.classList.remove('otevrene');});if(vybiram)mireni(false);
+  zOkenka=true;novyBod();[400,1200].forEach(function(t){setTimeout(function(){if(zOkenka)zeSchranky(true);},t);});   // schránku Android vydá, až když je okno v popředí
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')plusZOkenka();else zOkenka=false;});
 $('bSchranka').onclick=function(){zeSchranky(false);};
 $('bPoCeste').onclick=function(){pridej(null);};
 $('bHned').onclick=function(){pridej(0);};
@@ -1283,7 +1318,7 @@ $('bReset').onclick=function(){
   if(!confirm('Smazat odškrtnuté body i vlastní souřadnice a začít od původní trasy?'))return;
   var st=S;ohlaseno=null;S=vychozi();S.sever=st.sever;uplatniPosuny();kandPamet={};posledniCil=null;uloz();kresli();seznam();
 };
-document.querySelectorAll('[data-zavri]').forEach(function(x){x.onclick=function(){x.closest('.okno').classList.remove('otevrene');};});
+document.querySelectorAll('[data-zavri]').forEach(function(x){x.onclick=function(){x.closest('.okno').classList.remove('otevrene');if(x.closest('#oVlozit'))vratSe(0);};});
 // okno vysunuté zdola jde stáhnout prstem dolů: za nadpis vždycky, za obsah, když je odrolovaný nahoru; v pořadí trasy se obsahem hýbou řádky
 document.querySelectorAll('.okno:not(#oVlozit)').forEach(function(okno){
   var d=okno.firstElementChild,od=0,kdy=0,posun=0,smi=false;
@@ -1353,6 +1388,7 @@ if(navigator.geolocation){
       ja=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([poloha[1],poloha[0]]).addTo(mapa);
     }
     srovnejKompas(poloha,c.accuracy||0,c.speed,ted);ujdi(poloha,c.accuracy||0);uklidni();
+    if(ted-casBlizsi>5000){casBlizsi=ted;blizsi();}
     stavCile();otocMe();
     var kam=S.auto&&naCare?naCare:poloha;                 // v autě drží šipku na silnici
     if(prvni){videt=kam;ja.setLngLat([kam[1],kam[0]]);if(sleduj&&!vybiram)kamera(kam,16.7);}
@@ -1369,7 +1405,7 @@ function nezhasinej(){
 }
 document.addEventListener('visibilitychange',nezhasinej);document.addEventListener('pointerdown',nezhasinej,{once:true});nezhasinej();
 
-kresli();vezmiZAplikace();
+kresli();vezmiZAplikace();plusZOkenka();
 if(cekaNovaTrasa)hlaska('Je tu nová trasa. Nasadí ji Celé pořadí → Začít znovu (smaže odškrtnuté i tvoje body).');
 })();
 </script>
