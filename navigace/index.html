@@ -162,7 +162,7 @@ var PUVODNI={};DEN.body.concat(DEN.mimo).forEach(function(b){PUVODNI[b.id]=b.ll;
 function uplatniPosuny(){S.posun=S.posun||{};DEN.body.concat(DEN.mimo).forEach(function(b){b.ll=S.posun[b.id]||PUVODNI[b.id];});}
 var cekaNovaTrasa=false;
 if(S.verze!==DEN.verze){
-  if(!S.hotove.length&&!S.historie.length){var st=S;ohlaseno=null;S=vychozi();S.auto=st.auto;}else cekaNovaTrasa=true;
+  if(!S.hotove.length&&!S.historie.length&&!S.bezi){var st=S;ohlaseno=null;S=vychozi();S.auto=st.auto;}else cekaNovaTrasa=true;
 }
 if(S.bezi===undefined)S.bezi=S.hotove.length>0&&S.poradi.length>0;   // rozejitá trasa z doby, kdy se ještě nespouštěla
 uplatniPosuny();S.vlastni.forEach(function(b){BODY[b.id]=b;});
@@ -719,7 +719,7 @@ function nastaveni(){
   vyberZ($('nVibrace'),[['ano','Zavibrovat'],['ne','Potichu']],nast('vibrace')===false?'ne':'ano',function(v){nast('vibrace',v==='ano');if(v==='ano'&&navigator.vibrate)navigator.vibrate(120);posliAplikaci();nastaveni();});
   var vApce=!!window.NavigaceApp||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches;
   var android=/Android/.test(navigator.userAgent);       // zástupce webu okénko neumí, proto se v Androidu nabízí jen aplikace
-  var stara=!!window.NavigaceApp&&!NavigaceApp.pauza;    // aplikace se sama neaktualizuje
+  var stara=!!window.NavigaceApp&&!NavigaceApp.vyrez;    // aplikace se sama neaktualizuje
   $('nAplikace').style.display=stara||android&&!window.NavigaceApp?'':'none';
   $('nAplikace').children[0].textContent=stara?'Máš starší aplikaci':'Aplikace pro telefon';
   $('nAplikace').children[1].textContent=stara?'Nová v malém okénku ukáže mapku, kde je která zastávka kolem tebe. Stáhni ji a nainstaluj přes tuhle, trasy zůstanou.':'Bez adresního řádku a s malým okénkem přes ostatní aplikace, které přesuneš prstem.';
@@ -744,7 +744,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='4e81ab59';                                   // otisk doplní nahrávání
+var VERZE='87540c0e';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
