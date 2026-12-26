@@ -95,7 +95,7 @@ class Okenko {
         LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)); vl.topMargin = dp(6); koren.addView(vyrez, vl);
         for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek("" + (i + 2));
         postup = text(0xFF9DB6B6, false); postup.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); ol.topMargin = dp(6); koren.addView(postup, ol);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
         hotovo = text(0xFF052E2A, true); hotovo.setText("✓  Hotovo"); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
         hotovo.setOnClickListener(v -> { zvetsi(false); poHotovo.run(); });
