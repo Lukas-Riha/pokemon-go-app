@@ -45,7 +45,7 @@ python3 - <<'PY'
 from PIL import Image
 import sys
 b=[Image.open('snimky/%s.png'%x).convert('RGB').crop((30,560,400,860)) for x in ('v6-ulice','v7-plus','v8-minus')]
-ulic=[sum(1 for p in x.getdata() if abs(p[0]-0x34)<9 and abs(p[1]-0x50)<9 and abs(p[2]-0x5E)<9) for x in b];print('bodů ulic',ulic)
+ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # v kruhu dosahu jsou o kousek světlejší;print('bodů ulic',ulic)
 sys.exit(0 if min(ulic)>150 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
 PY
 zkus "v mapce jsou ulice a přiblížení se mění" $?

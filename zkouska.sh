@@ -14,6 +14,10 @@ adb shell appops set $B SYSTEM_ALERT_WINDOW allow
 gps 49.20918 16.60899; adb logcat -c
 adb shell am start -W -n $B/.Mapa
 for i in 1 2 3 4 5 6 7 8; do gps 49.20918 16.60899 6; done
+if [ -z "$(adb shell pidof $B)" ]; then   # čerstvý emulátor občas restartuje služby Googlu a ty vezmou aplikaci s sebou; jiný důvod je chyba
+  PROC=$(adb shell dumpsys activity exit-info $B | tr -d '\r' | grep -m1 -A3 "reason="); echo "aplikace zmizela: $PROC"; adb logcat -d | grep -E "Killing .*$B|FATAL|Process $B|$B.*died" | tail -5
+  if echo "$PROC" | grep -q "DEPENDENCY DIED"; then adb shell am start -W -n $B/.Mapa; for i in 1 2 3 4 5 6; do gps 49.20918 16.60899 6; done; fi
+fi
 node ladeni.mjs; zkus "mapa je vidět po celém okně" $?; adb exec-out screencap -p > snimky/1-mapa.png
 node strana.mjs spustit; zkus "trasa jde spustit" $?
 node strana.mjs 'NavigaceApp.vyrez("klepnuti")'     # samotné rozbalování zkouší zkouska-okenko.sh
