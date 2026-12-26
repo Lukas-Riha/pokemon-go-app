@@ -90,6 +90,7 @@
   .okno{position:fixed;inset:0;z-index:2000;background:rgba(4,12,29,.65);display:none;align-items:flex-end;justify-content:center}
   .okno.otevrene{display:flex}
   .okno>div{background:var(--plocha);width:100%;max-width:560px;max-height:85%;display:flex;flex-direction:column;border-radius:24px 24px 0 0;padding:16px 14px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto}
+  .okno:not(#oVlozit)>div::before{content:"";flex:none;width:36px;height:4px;border-radius:2px;background:var(--cara);margin:-6px auto 8px}   /* jde stáhnout dolů */
   .okno h2{font-size:21px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .okno h2 button{font-size:14px;font-weight:500;padding:8px 12px}
   #oBod h2>span{display:flex;align-items:center;gap:14px;min-width:0}

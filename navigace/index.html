@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#12161c">
 <title>Navigace</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="">
-<link rel="stylesheet" href="navigace-3d.css?v=ed3e7f84">
+<link rel="stylesheet" href="navigace-3d.css?v=5ab6875b">
 <link rel="manifest" href="navigace-3d.webmanifest?v=4ecb7080">
 </head>
 <body>
@@ -693,6 +693,13 @@ function posliObrazek(k,c){                             // do okénka jen koleč
   var o=document.createElement('canvas');o.width=o.height=88;var g=o.getContext('2d');
   g.beginPath();g.arc(44,44,43,0,7);g.clip();g.drawImage(c,-4,-2);NavigaceApp.obrazek(k,o.toDataURL());
 }
+// Mapka v okénku kreslí ulice ze stejné sítě cest, podle které se počítá trasa. Pošle se jednou a zůstane v telefonu.
+function posliUlice(){
+  if(!window.NavigaceApp||!NavigaceApp.ulice||!SIT)return;
+  var o=[SIT.n.length,SIT.e.length,SIT.n[2],SIT.n[SIT.n.length-1]].join('-');
+  if(NavigaceApp.uliceStav()!==o)NavigaceApp.ulice(o,SIT.n.join()+'|'+SIT.e.join());
+}
+setTimeout(posliUlice,3000);
 function posliAplikaci(){
   if(!window.NavigaceApp)return;
   try{NavigaceApp.trasa(JSON.stringify({auto:!!S.auto,hotovo:S.hotove.length,celkem:S.hotove.length+S.poradi.length,vibrace:nast('vibrace')!==false,
@@ -744,7 +751,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='87540c0e';                                   // otisk doplní nahrávání
+var VERZE='f280be40';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
@@ -1259,6 +1266,22 @@ $('bReset').onclick=function(){
   var st=S;ohlaseno=null;S=vychozi();S.sever=st.sever;uplatniPosuny();kandPamet={};posledniCil=null;uloz();kresli();seznam();
 };
 document.querySelectorAll('[data-zavri]').forEach(function(x){x.onclick=function(){x.closest('.okno').classList.remove('otevrene');};});
+// okno vysunuté zdola jde stáhnout prstem dolů: za nadpis vždycky, za obsah, když je odrolovaný nahoru; v pořadí trasy se obsahem hýbou řádky
+document.querySelectorAll('.okno:not(#oVlozit)').forEach(function(okno){
+  var d=okno.firstElementChild,od=0,kdy=0,posun=0,smi=false;
+  function konec(zavrit){
+    smi=false;if(!posun)return;posun=0;d.style.transition='transform .18s';d.style.transform=zavrit?'translateY(100%)':'';
+    setTimeout(function(){d.style.transition=d.style.transform='';if(zavrit)okno.querySelector('[data-zavri]').click();},190);
+  }
+  d.addEventListener('touchstart',function(e){od=e.touches[0].clientY;kdy=Date.now();smi=e.touches.length===1&&(!!e.target.closest('h2')||d.scrollTop<=0&&!e.target.closest('#seznam,input'));},{passive:true});
+  d.addEventListener('touchmove',function(e){
+    if(!smi)return;var dy=e.touches[0].clientY-od;
+    if(!posun&&dy<10){if(dy<-5)smi=false;return;}
+    if(e.cancelable)e.preventDefault();posun=Math.max(1,dy-10);d.style.transform='translateY('+posun+'px)';
+  },{passive:false});
+  d.addEventListener('touchend',function(){konec(posun>90||posun>35&&Date.now()-kdy<250);});
+  d.addEventListener('touchcancel',function(){konec(false);});
+});
 
 // spodní karta: táhnout nahoru/dolů, nebo klepnout na ouško
 function karta(vic){$('karta').classList.toggle('vic',vic);$('tahlo').setAttribute('aria-label',vic?'Schovat':'Zobrazit víc');}
