@@ -34,6 +34,7 @@ class Okenko {
     private final ImageView ikona, sipka;
     private final TextView dalka, nazev, cislo, postup, hotovo;
     private final Vyrez vyrez;
+    private final FrameLayout mapka;         // výřez a na něm tlačítka + a −
     private final Radek pak;                 // zavřené okénko: jedna další zastávka
     private final Radek[] dalsi = new Radek[RADKU];
     private final GradientDrawable ram;
@@ -50,7 +51,7 @@ class Okenko {
         Bitmap obr; String kratce, metry, postup; float uhel; boolean blizko;
         Vyrez.Bod potom;                     // null = tahle je poslední
         boolean rozbal, vimKde;              // má se mapka ukázat sama; je známá poloha
-        List<Vyrez.Bod> body; List<float[]> cary; float smer, dosah;   // první z bodů je ta, ke které se jde
+        List<Vyrez.Bod> body; List<float[]> cary; float smer, dosah, uliceX, uliceY; float[] ulice;   // první z bodů je ta, ke které se jde
     }
 
     /** Řádek „číslo, ikonka, jméno, o kolik dál“. */
@@ -92,7 +93,9 @@ class Okenko {
         koren.addView(radek);
         pak = new Radek("pak");
         vyrez = new Vyrez(c);
-        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)); vl.topMargin = dp(6); koren.addView(vyrez, vl);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)); vl.topMargin = dp(6);
+        mapka = new FrameLayout(c); mapka.addView(vyrez); koren.addView(mapka, vl);
+        tlacitko("+", 0, true); tlacitko("−", 32, false);
         for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek("" + (i + 2));
         postup = text(0xFF9DB6B6, false); postup.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
@@ -132,6 +135,16 @@ class Okenko {
             }
         });
         koren.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) koren.post(this::srovnej); });
+    }
+
+    /** Vidět je malé kolečko, klepnout jde i kousek vedle. */
+    private void tlacitko(String znak, float odKraje, boolean ano) {
+        FrameLayout f = new FrameLayout(c); TextView t = text(0xFFFFFFFF, true); t.setText(znak); t.setGravity(Gravity.CENTER); t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        GradientDrawable k = new GradientDrawable(); k.setShape(GradientDrawable.OVAL); k.setColor(0xD9294754); k.setStroke(dp(1), HRANA); t.setBackground(k);
+        f.addView(t, new FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER));
+        FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(dp(32), dp(34), Gravity.TOP | Gravity.RIGHT); l.rightMargin = dp(odKraje); mapka.addView(f, l);
+        f.setContentDescription(ano ? "Přiblížit" : "Oddálit");
+        f.setOnClickListener(v -> { vyrez.pribliz(ano); if (velke) { koren.removeCallbacks(sbal); koren.postDelayed(sbal, 8000); } });
     }
 
     private void ukazKrizek() {
@@ -197,8 +210,8 @@ class Okenko {
         obrazek(ikona, udaje.obr); napis(nazev, udaje.kratce); napis(dalka, udaje.metry);
         cislo.setVisibility(otevrene && n > 1 ? View.VISIBLE : View.GONE);
         pak.ukaz(otevrene ? null : udaje.potom);
-        vyrez.setVisibility(otevrene && udaje.vimKde ? View.VISIBLE : View.GONE);
-        if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah);
+        mapka.setVisibility(otevrene && udaje.vimKde ? View.VISIBLE : View.GONE);
+        if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah, udaje.ulice, udaje.uliceX, udaje.uliceY);
         for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i + 1 < n ? udaje.body.get(i + 1) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
         hotovo.setVisibility(velke ? View.VISIBLE : View.GONE);

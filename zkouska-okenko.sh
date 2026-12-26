@@ -36,6 +36,19 @@ jsem $M; set -- $(mira); echo "mezi zastávkami $1x$2"; adb exec-out screencap -
 [ "$1" = "$W" ] && [ "$2" -gt $((H*2)) ]; zkus "mezi zastávkami se okénko samo rozbalí dolů a nerozšíří se" $?
 S1=$(stred); set -- $S1; adb shell input tap $1 $2; sleep 2; set -- $(mira); echo "po klepnutí $1x$2"; adb exec-out screencap -p > snimky/v3-hotovo.png; [ "$1" = "$W" ] && [ "$2" -gt $((H*2+100)) ]; zkus "klepnutím přibude Hotovo, šířka zůstane" $?
 sleep 9; jsem 16.6600 49.2400; set -- $(mira); echo "zase o samotě $1x$2"; [ "$2" = "$H" ]; zkus "o samotě se zase zavře" $?
+# + a − v rohu mapky jen mění přiblížení, nic neotevřou
+jsem $M; set -- $(ram | grep -oE '[0-9]+'); PX=$(($3-60)); MX=$(($3-144)); PY=$(($2+160)); H1=$(($4-$2)); adb exec-out screencap -p > snimky/v6-ulice.png
+adb shell input tap $PX $PY; sleep 1; adb shell input tap $PX $PY; sleep 1; adb exec-out screencap -p > snimky/v7-plus.png; set -- $(mira); [ "$2" = "$H1" ]; zkus "+ v mapce nic neotevře ani nerozbalí" $?
+for k in 1 2 3 4; do adb shell input tap $MX $PY; sleep 1; done; adb exec-out screencap -p > snimky/v8-minus.png; set -- $(mira); [ "$2" = "$H1" ]; zkus "ani −" $?
+python3 -c 'import PIL' 2>/dev/null || pip3 install -q --break-system-packages pillow
+python3 - <<'PY'
+from PIL import Image
+import sys
+b=[Image.open('snimky/%s.png'%x).convert('RGB').crop((30,560,400,860)) for x in ('v6-ulice','v7-plus','v8-minus')]
+ulic=[sum(1 for p in x.getdata() if abs(p[0]-0x34)<9 and abs(p[1]-0x50)<9 and abs(p[2]-0x5E)<9) for x in b];print('bodů ulic',ulic)
+sys.exit(0 if min(ulic)>150 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
+PY
+zkus "v mapce jsou ulice a přiblížení se mění" $?
 jsem $(node strana.mjs "(()=>{const b=NAV_DEN.body;return (b[0].ll[1]*.7+b[1].ll[1]*.3)+' '+(b[0].ll[0]*.7+b[1].ll[0]*.3)})()" | sed 's/.*-> //'); adb exec-out screencap -p > snimky/v5-zacatek.png
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("porad"),NavigaceApp.vyrezStav()'; domu; je; jsem 16.6600 49.2400; set -- $(mira); adb exec-out screencap -p > snimky/v4-porad.png; [ "$2" -gt $((H*2)) ]; zkus "volba Pořád ho nechá rozbalené i o samotě" $?
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("klepnuti"),NavigaceApp.vyrezStav()'; domu; je; jsem $M; set -- $(mira); [ "$2" = "$H" ]; zkus "volba Po klepnutí ho mezi zastávkami nechá malé" $?

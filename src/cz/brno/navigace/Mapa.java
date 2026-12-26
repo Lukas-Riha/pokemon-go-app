@@ -27,6 +27,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -231,6 +232,14 @@ public class Mapa extends Activity {
         /** Kdy se v okénku rozbalí mapka se zastávkami kolem: sam (když je jich víc), porad, klepnuti. */
         @JavascriptInterface public void vyrez(String kdy) { if (nase) pamet().edit().putString("vyrez", kdy).apply(); }
         @JavascriptInterface public String vyrezStav() { return pamet().getString("vyrez", "sam"); }
+        /** Otisk uložené sítě ulic; stránka ji pošle, jen když je jiná. */
+        @JavascriptInterface public String uliceStav() { return Ulice.soubor(Mapa.this).exists() ? pamet().getString("ulice", "") : ""; }
+        @JavascriptInterface public void ulice(String otisk, String data) {
+            if (!nase || data.length() > 5000000) return;
+            File cil = Ulice.soubor(Mapa.this), novy = new File(cil.getPath() + ".nove");   // přerušený zápis nesmí nechat půlku
+            try (FileOutputStream o = new FileOutputStream(novy)) { o.write(data.getBytes("UTF-8")); } catch (IOException e) { return; }
+            if (novy.renameTo(cil)) pamet().edit().putString("ulice", otisk).apply();
+        }
         /** Tlačítko v Nastavení: schová mapu a okénko zapne, i když bylo vypnuté. */
         @JavascriptInterface public void schovat() {
             if (!nase) return;

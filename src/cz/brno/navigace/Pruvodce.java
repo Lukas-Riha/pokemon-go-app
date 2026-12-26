@@ -58,6 +58,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         @Override public void onReceive(Context c, Intent i) { senzory(); obnov(true); naOkenko(); }
     };
     private Okenko okenko;
+    private Ulice ulice;
     private final Map<String, Bitmap> obrazky = new HashMap<>();
 
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
@@ -134,7 +135,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     /** Při otevřené mapě si polohu hlídá mapa sama, tady by jen brala baterii. */
     private void prestan() {
         if (okenko != null) okenko.schovej();
-        okenko = null; tady = null; kam = new Smer();
+        okenko = null; ulice = null; tady = null; kam = new Smer();
         if (!posloucham) return;
         posloucham = false;
         unregisterReceiver(displej);
@@ -290,6 +291,11 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         String kdy = pamet(this).getString("vyrez", "sam");
         u.rozbal = kdy.equals("porad") || shluk && kdy.equals("sam"); u.vimKde = tady != null; u.smer = mirim; u.dosah = (float) a.optJSONObject(0).optDouble("dosah", 20);
         u.body = new ArrayList<>(); u.cary = new ArrayList<>(); u.potom = n > 1 ? bod(a, 0, 1) : null;
+        if (tady != null) {
+            if (ulice == null) ulice = new Ulice(this);
+            u.ulice = ulice.kolem(tady.getLatitude(), tady.getLongitude());
+            double[] s = ulice.stred(); u.uliceX = vychod(s[1]); u.uliceY = sever(s[0]);
+        }
         int konec = 0;
         for (int k = 0; k < Math.min(NEJVIC, blizke.size()); k++) { u.body.add(bod(a, konec, blizke.get(k))); konec = blizke.get(k); }
         for (int i = 0; tady != null && i <= Math.min(konec, 12); i++) {

@@ -11,7 +11,7 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Malá mapka v okénku: ty, kolem očíslované zastávky a čára cesty; přiblíží se tak, aby blízké byly co nejdál od sebe. Nahoře je to, co máš před sebou. Bez ulic, nic se nestahuje. */
+/** Malá mapka v okénku: ty, kolem očíslované zastávky a čára cesty; přiblíží se tak, aby blízké byly co nejdál od sebe. Nahoře je to, co máš před sebou. */
 class Vyrez extends View {
     /** Zastávka; x na východ a y na sever od tebe v metrech, kus = kolik je to od předchozí. */
     static class Bod { float x, y; Bitmap obr; String kratce, kus; }
@@ -22,15 +22,20 @@ class Vyrez extends View {
     private final float d;
     private List<Bod> body = new ArrayList<>();
     private List<float[]> cary = new ArrayList<>();
-    private float smer, dosah, meritko, stredX, stredY;
+    private float smer, dosah, meritko, stredX, stredY, priblizeni = 1;
+    private float[] ulice;                    // x1, y1, x2, y2 … v metrech
+    private float uliceX, uliceY;            // kde od tebe leží jejich počátek
 
     Vyrez(Context c) { super(c); d = c.getResources().getDisplayMetrics().density; }
 
     /** smer: kam míříš, NaN = nevím, pak je nahoře sever */
-    void nastav(List<Bod> body, List<float[]> cary, float smer, float dosah) {
-        this.body = body; this.cary = cary; this.smer = Float.isNaN(smer) ? 0 : (float) Math.toRadians(smer); this.dosah = dosah;
+    void nastav(List<Bod> body, List<float[]> cary, float smer, float dosah, float[] ulice, float uliceX, float uliceY) {
+        this.ulice = ulice; this.uliceX = uliceX; this.uliceY = uliceY; this.body = body; this.cary = cary; this.smer = Float.isNaN(smer) ? 0 : (float) Math.toRadians(smer); this.dosah = dosah;
         invalidate();
     }
+
+    /** Tlačítka + a −; bez nich se mapka přibližuje sama. */
+    void pribliz(boolean ano) { priblizeni = Math.max(.35f, Math.min(4, ano ? priblizeni * 1.4f : priblizeni / 1.4f)); if (Math.abs(priblizeni - 1) < .05f) priblizeni = 1; invalidate(); }
 
     private float vpravo(float x, float y) { return (float) (x * Math.cos(smer) - y * Math.sin(smer)); }
     private float vpred(float x, float y) { return (float) (x * Math.sin(smer) + y * Math.cos(smer)); }
@@ -50,6 +55,8 @@ class Vyrez extends View {
         float vejde = Math.min((w - 2 * kraj) / Math.max(1, x1 - x0), (h - 2 * kraj) / Math.max(1, y1 - y0));
         meritko = 1.8f * d;
         while (meritko > vejde) meritko /= 1.2f;
+        meritko *= priblizeni;
+        if (priblizeni > 1) stredX = stredY = 0;     // přiblížené se drží u tebe
     }
 
     @Override protected void onDraw(Canvas g) {
@@ -58,13 +65,17 @@ class Vyrez extends View {
         float jaX = vodorovne(0, 0), jaY = svisle(0, 0);
         r.set(0, 0, w, h); cesta.rewind(); cesta.addRoundRect(r, 10 * d, 10 * d, Path.Direction.CW);
         g.save(); g.clipPath(cesta); g.drawColor(0xFF0E1D26);
+        if (ulice != null) {
+            g.save(); g.translate(w / 2 - stredX * meritko, h / 2 + stredY * meritko); g.scale(meritko, -meritko); g.rotate((float) Math.toDegrees(smer)); g.translate(uliceX, uliceY);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(1.6f * d / meritko); p.setColor(0xFF34505E); g.drawLines(ulice, p); g.restore();
+        }
         p.setStyle(Paint.Style.FILL); p.setColor(0x1697F0D0); g.drawCircle(jaX, jaY, dosah * meritko, p);   // kam už dosáhneš
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d); p.setColor(0x6697F0D0); g.drawCircle(jaX, jaY, dosah * meritko, p);
         p.setStrokeWidth(3 * d); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         for (int i = cary.size() - 1; i >= 0; i--) {
             float[] c = cary.get(i); cesta.rewind();
             for (int k = 0; k < c.length; k += 2) { float x = vodorovne(c[k], c[k + 1]), y = svisle(c[k], c[k + 1]); if (k == 0) cesta.moveTo(x, y); else cesta.lineTo(x, y); }
-            p.setColor(i == 0 ? 0xFF5AA9FF : 0xFF3A648F); g.drawPath(cesta, p);
+            p.setColor(i == 0 ? 0xFF5AA9FF : 0xFF3F74AB); g.drawPath(cesta, p);
         }
         // zastávky na stejném místě by se překryly, proto mají jednu ikonku a společný štítek
         int n = body.size(); float[] xs = new float[n], ys = new float[n]; String[] jm = new String[n];
