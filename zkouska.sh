@@ -16,6 +16,7 @@ adb shell am start -W -n $B/.Mapa
 for i in 1 2 3 4 5 6 7 8; do gps 49.20918 16.60899 6; done
 node ladeni.mjs; zkus "mapa je vidět po celém okně" $?; adb exec-out screencap -p > snimky/1-mapa.png
 node strana.mjs spustit; zkus "trasa jde spustit" $?
+node strana.mjs 'NavigaceApp.vyrez("klepnuti")'     # samotné rozbalování zkouší zkouska-okenko.sh
 adb shell input keyevent HOME; sleep 3
 dojdi 49.2111 16.60899
 A=$(ozn); echo "$A"; echo "$A" | grep -Eq "title=.*[0-9] (m|km)"; zkus "schovaná aplikace ukazuje vzdálenost" $?

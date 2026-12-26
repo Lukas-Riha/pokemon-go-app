@@ -228,6 +228,9 @@ public class Mapa extends Activity {
             pamet().edit().putBoolean("okenko", ano).apply();
             if (ano && !Settings.canDrawOverlays(Mapa.this)) runOnUiThread(Mapa.this::povolOkenko);
         }
+        /** Kdy se v okénku rozbalí mapka se zastávkami kolem: sam (když je jich víc), porad, klepnuti. */
+        @JavascriptInterface public void vyrez(String kdy) { if (nase) pamet().edit().putString("vyrez", kdy).apply(); }
+        @JavascriptInterface public String vyrezStav() { return pamet().getString("vyrez", "sam"); }
         /** Tlačítko v Nastavení: schová mapu a okénko zapne, i když bylo vypnuté. */
         @JavascriptInterface public void schovat() {
             if (!nase) return;

@@ -25,8 +25,20 @@ otevri; sleep 8; proc
 adb shell input keyevent APP_SWITCH; sleep 1; domu; je; zkus "i přes poslední aplikace" $?
 otevri; sleep 4; adb shell input keyevent BACK; je; zkus "i tlačítkem zpět" $?
 otevri; sleep 4; node strana.mjs 'NavigaceApp.okenko(false),document.getElementById("bPostava").click(),document.getElementById("bSchovat").click(),1'; je; zkus "tlačítko v Nastavení mapu schová a okénko ukáže, i když bylo vypnuté" $?
-# přetažení dolů na křížek zavře celou navigaci, trasa zůstane rozdělaná
+# když je kolem víc zastávek, okénko se samo rozbalí dolů o mapku a seznam, šířka zůstane
 stred(){ set -- $(ram | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$((($1+$3)/2)) $((($2+$4)/2))"; }
+misto(){ node strana.mjs "(()=>{const b=NAV_DEN.body,d=(p,q)=>Math.hypot((p[0]-q[0])*111320,(p[1]-q[1])*72700),n=p=>b.filter(x=>d(p,x.ll)<85).length;const k=b.map(x=>x.ll).filter(p=>n(p)<=6).sort((p,q)=>n(q)-n(p))[0];return k[1]+' '+k[0]+' '+n(k)})()" | sed 's/.*-> //'; }
+jsem(){ for i in $(seq 9); do adb emu geo fix $1 $2 >/dev/null; sleep 1; done; }
+mira(){ set -- $(ram | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$(($3-$1)) $(($4-$2))"; }
+M=$(misto); echo "víc zastávek je u: $M"
+jsem 16.6600 49.2400; set -- $(mira); W=$1; H=$2; echo "o samotě ${W}x$H"; adb exec-out screencap -p > snimky/v1-sama.png
+jsem $M; set -- $(mira); echo "mezi zastávkami $1x$2"; adb exec-out screencap -p > snimky/v2-vic.png
+[ "$1" = "$W" ] && [ "$2" -gt $((H*2)) ]; zkus "mezi zastávkami se okénko samo rozbalí dolů a nerozšíří se" $?
+S1=$(stred); set -- $S1; adb shell input tap $1 $2; sleep 2; set -- $(mira); echo "po klepnutí $1x$2"; adb exec-out screencap -p > snimky/v3-hotovo.png; [ "$1" = "$W" ] && [ "$2" -gt $((H*2+100)) ]; zkus "klepnutím přibude Hotovo, šířka zůstane" $?
+sleep 9; jsem 16.6600 49.2400; set -- $(mira); echo "zase o samotě $1x$2"; [ "$2" = "$H" ]; zkus "o samotě se zase zavře" $?
+otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("porad"),NavigaceApp.vyrezStav()'; domu; je; jsem 16.6600 49.2400; set -- $(mira); adb exec-out screencap -p > snimky/v4-porad.png; [ "$2" -gt $((H*2)) ]; zkus "volba Pořád ho nechá rozbalené i o samotě" $?
+otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("klepnuti"),NavigaceApp.vyrezStav()'; domu; je; jsem $M; set -- $(mira); [ "$2" = "$H" ]; zkus "volba Po klepnutí ho mezi zastávkami nechá malé" $?
+# přetažení dolů na křížek zavře celou navigaci, trasa zůstane rozdělaná
 krizek(){ set -- $(adb shell dumpsys window windows | tr -d '\r' | grep -A40 "NavigaceKrizek}:" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '[0-9]+'); [ $# = 4 ] && echo "$((($1+$3)/2)) $((($2+$4)/2))"; }
 prst(){ adb shell input motionevent "$@"; }
 [ -z "$(krizek)" ]; zkus "křížek není vidět, dokud se okénko nepřetahuje" $?

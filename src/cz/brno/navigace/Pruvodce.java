@@ -35,7 +35,9 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -255,7 +257,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         return m >= 1000 ? String.format(new java.util.Locale("cs"), "%.1f km", m / 1000) : (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10) + " m";
     }
 
-    private String nadpis, metry; private int smer = -1; private float uhel; private boolean vDosahu;
+    private String nadpis, metry; private int smer = -1; private float uhel, mirim = Float.NaN; private boolean vDosahu;
 
     /** Obrázek zastávky, který aplikaci předala mapa. */
     static File soubor(Context c, String klic) { return new File(c.getFilesDir(), "obr" + Integer.toHexString(klic.hashCode()) + ".png"); }
@@ -265,15 +267,48 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         if (okenko == null || s == null || Mapa.vidno || !getSystemService(PowerManager.class).isInteractive()) return;
         spocti(s);
         Okenko.Udaje u = new Okenko.Udaje();
-        u.obr = obrazek(s); u.nazev = s.optString("nazev"); u.kratce = s.optString("kratce", u.nazev); u.metry = metry; u.uhel = uhel; u.blizko = vDosahu;
-        int h = trasa.optInt("hotovo"), c = trasa.optInt("celkem");
-        u.postup = "hotovo " + h + " z " + c + "  ·  klepni pro mapu";
-        JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);
-        if (pak != null) {
-            int m = pak.optInt("m", -1); String kus = m < 0 ? "" : m < 5 ? "  ·  na místě" : "  ·  " + delka(Math.max(m, 10));
-            u.obrPotom = obrazek(pak); u.potom = pak.optString("nazev") + kus; u.potomKratce = pak.optString("kratce", pak.optString("nazev")) + kus;
-        }
+        u.obr = obrazek(s); u.kratce = s.optString("kratce", s.optString("nazev")); u.metry = tady == null ? "GPS…" : metry; u.uhel = uhel; u.blizko = vDosahu;
+        u.postup = trasa.optInt("hotovo") + " z " + trasa.optInt("celkem") + "  ·  klepni pro mapu";
+        okoli(u);
         okenko.nastav(u);
+    }
+
+    private static final int OKRUH = 100, NEJVIC = 6;
+    private boolean shluk;                   // je kolem víc zastávek
+
+    /** Co ukázat ve výřezu: zastávky do 100 m v pořadí trasy (vždy i ta, ke které se jde), a když jich kolem víc není, aspoň tři nejbližší v pořadí. */
+    private void okoli(Okenko.Udaje u) {
+        JSONArray a = trasa.optJSONArray("stanice"); int n = a.length();
+        List<Integer> blizke = new ArrayList<>();
+        for (int i = 0; tady != null && i < n; i++) {
+            JSONObject s = a.optJSONObject(i);   // odejít musíš o kus dál než přijít, ať okénko na hraně okruhu neposkakuje
+            if (metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= OKRUH + (shluk ? 20 : 0)) blizke.add(i);
+        }
+        shluk = blizke.size() > 1;
+        if (!shluk) { blizke.clear(); for (int i = 0; i < Math.min(3, n); i++) blizke.add(i); }
+        else if (blizke.get(0) != 0) blizke.add(0, 0);
+        String kdy = pamet(this).getString("vyrez", "sam");
+        u.rozbal = kdy.equals("porad") || shluk && kdy.equals("sam"); u.vimKde = tady != null; u.smer = mirim; u.dosah = (float) a.optJSONObject(0).optDouble("dosah", 20);
+        u.body = new ArrayList<>(); u.cary = new ArrayList<>(); u.potom = n > 1 ? bod(a, 0, 1) : null;
+        int konec = 0;
+        for (int k = 0; k < Math.min(NEJVIC, blizke.size()); k++) { u.body.add(bod(a, konec, blizke.get(k))); konec = blizke.get(k); }
+        for (int i = 0; tady != null && i <= Math.min(konec, 12); i++) {
+            JSONArray c = a.optJSONObject(i).optJSONArray("cara"); if (c == null || c.length() < 2) continue;
+            float[] f = new float[c.length() * 2];
+            for (int k = 0; k < c.length(); k++) { JSONArray q = c.optJSONArray(k); f[2 * k] = vychod(q.optDouble(1)); f[2 * k + 1] = sever(q.optDouble(0)); }
+            u.cary.add(f);
+        }
+    }
+    private float vychod(double lo) { return (float) ((lo - tady.getLongitude()) * 111320 * Math.cos(Math.toRadians(tady.getLatitude()))); }
+    private float sever(double la) { return (float) ((la - tady.getLatitude()) * 111320); }
+
+    /** Zastávka i a kolik je to k ní po cestě od zastávky „od“. */
+    private Vyrez.Bod bod(JSONArray a, int od, int i) {
+        JSONObject s = a.optJSONObject(i); Vyrez.Bod b = new Vyrez.Bod(); int m = 0;
+        for (int k = od + 1; k <= i; k++) { int x = a.optJSONObject(k).optInt("m", -1); if (x < 0) { m = -1; break; } m += x; }
+        b.obr = obrazek(s); b.kratce = s.optString("kratce", s.optString("nazev")); b.kus = m < 0 ? "" : m < 5 ? "na místě" : "+" + delka(Math.max(m, 10));
+        if (tady != null) { b.x = vychod(s.optDouble("lo")); b.y = sever(s.optDouble("la")); }
+        return b;
     }
 
     private Bitmap obrazek(JSONObject s) {
@@ -283,13 +318,13 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     }
 
     private void spocti(JSONObject s) {
-        smer = -1; uhel = Float.NaN; vDosahu = false;
+        smer = -1; uhel = mirim = Float.NaN; vDosahu = false;
         if (tady == null) { nadpis = metry = "Hledám polohu…"; return; }
         double[] c = cesta(tady.getLatitude(), tady.getLongitude(), s);
         vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
         // telefon v ruce: podle toho, kam míří; v kapse nebo v autě: podle toho, kam se pohybuješ
         boolean vRuce = getSystemService(PowerManager.class).isInteractive() && tady.getSpeed() < 3;
-        float mirim = tady.hasBearing() && tady.getSpeed() > 0.8f && !vRuce ? tady.getBearing() : kam.ted();
+        mirim = tady.hasBearing() && tady.getSpeed() > 0.8f && !vRuce ? tady.getBearing() : kam.ted();
         if (!Float.isNaN(mirim)) { uhel = (float) (((c[1] - mirim) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
         metry = vDosahu ? "V dosahu" : delka(c[0]);
         nadpis = metry + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));

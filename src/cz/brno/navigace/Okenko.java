@@ -1,6 +1,5 @@
 package cz.brno.navigace;
 
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -22,29 +21,54 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.List;
 
-/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Klepnutím se zvětší a nabídne Hotovo, dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
+/** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Šířku má stálou, rozbaluje se jen dolů: samo o mapku a seznam, když je kolem víc zastávek, klepnutím i o Hotovo; dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
 class Okenko {
     private static final int PODKLAD = 0xF2172B36, HRANA = 0xFF4E8B7C, SVETLA = 0xFF97F0D0, CERVENA = 0xFFD63A45;
     private final Context c;
     private final WindowManager wm;
     private final WindowManager.LayoutParams p;
-    private final LinearLayout koren, texty, radekPotom;
-    private final ImageView ikona, sipka, ikonaPotom;
-    private final TextView dalka, nazev, pak, potom, postup, hotovo;
+    private static final int SIRKA = 156, RADKU = 5;
+    private final LinearLayout koren;
+    private final ImageView ikona, sipka;
+    private final TextView dalka, nazev, cislo, postup, hotovo;
+    private final Vyrez vyrez;
+    private final Radek pak;                 // zavřené okénko: jedna další zastávka
+    private final Radek[] dalsi = new Radek[RADKU];
     private final GradientDrawable ram;
     private final Runnable sbal = () -> zvetsi(false);
-    private boolean velke, pridano, pretazeno;
-    private int maleX, maleY;                // kam se po zmenšení vrátit, když se velké kvůli okraji posunulo
+    private boolean velke, pridano;
+    private int domaX, domaY;                // kam okénko patří; rozbalené se u kraje displeje posune a pak se sem vrátí
     private Udaje udaje;
-    private float mira = 1;
-    private ValueAnimator zmena;
     private final FrameLayout krizek;        // cíl pro zavření, vidět je jen při přetahování
     private final TextView kolecko;
     private boolean krizekPridan, nadKrizkem;
 
     /** Co se má ukázat. uhel: kam jít vzhledem k telefonu, NaN = nevím */
-    static class Udaje { Bitmap obr, obrPotom; String nazev, kratce, metry, potom, potomKratce, postup; float uhel; boolean blizko; }
+    static class Udaje {
+        Bitmap obr; String kratce, metry, postup; float uhel; boolean blizko;
+        Vyrez.Bod potom;                     // null = tahle je poslední
+        boolean rozbal, vimKde;              // má se mapka ukázat sama; je známá poloha
+        List<Vyrez.Bod> body; List<float[]> cary; float smer, dosah;   // první z bodů je ta, ke které se jde
+    }
+
+    /** Řádek „číslo, ikonka, jméno, o kolik dál“. */
+    private class Radek {
+        final LinearLayout v = new LinearLayout(c); final TextView cislo = text(SVETLA, true), jm = text(0xFFDCE9E9, false), kus = text(0xFF9DB6B6, false); final ImageView obr = new ImageView(c);
+        Radek(String c0) {
+            v.setGravity(Gravity.CENTER_VERTICAL); jm.setEllipsize(TextUtils.TruncateAt.END); cislo.setText(c0);
+            for (TextView x : new TextView[]{cislo, jm, kus}) x.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+            v.addView(cislo); v.addView(obr, rozmer(16, 16, 4)); LinearLayout.LayoutParams l = rozmer(0, 0, 4); l.width = 0; l.height = LinearLayout.LayoutParams.WRAP_CONTENT; l.weight = 1; v.addView(jm, l);
+            LinearLayout.LayoutParams k = rozmer(0, 0, 4); k.width = k.height = LinearLayout.LayoutParams.WRAP_CONTENT; v.addView(kus, k);
+            LinearLayout.LayoutParams o = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); o.topMargin = dp(4); koren.addView(v, o);
+        }
+        void ukaz(Vyrez.Bod b) {
+            v.setVisibility(b == null ? View.GONE : View.VISIBLE);
+            if (b == null) return;
+            obrazek(obr, b.obr); napis(jm, b.kratce); napis(kus, b.kus);
+        }
+    }
 
     static boolean chce(Context c) { return Pruvodce.pamet(c).getBoolean("okenko", true) && Settings.canDrawOverlays(c); }
 
@@ -53,27 +77,33 @@ class Okenko {
         this.c = c;
         wm = c.getSystemService(WindowManager.class);
         koren = new LinearLayout(c); koren.setOrientation(LinearLayout.VERTICAL);
-        ram = new GradientDrawable(); ram.setColor(PODKLAD); ram.setCornerRadius(dp(18)); koren.setBackground(ram);
+        ram = new GradientDrawable(); ram.setColor(PODKLAD); ram.setCornerRadius(dp(18)); koren.setBackground(ram); koren.setPadding(dp(7), dp(6), dp(7), dp(7));
         LinearLayout radek = new LinearLayout(c); radek.setGravity(Gravity.CENTER_VERTICAL);
         ikona = new ImageView(c); sipka = new ImageView(c); sipka.setImageBitmap(obrSipky);
-        texty = new LinearLayout(c); texty.setOrientation(LinearLayout.VERTICAL);
-        dalka = text(0xFFFFFFFF, true); nazev = text(0xFFC3D6D6, false); nazev.setEllipsize(TextUtils.TruncateAt.END);
+        cislo = text(0xFF052E2A, true); cislo.setText("1"); cislo.setGravity(Gravity.CENTER); cislo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9);
+        GradientDrawable kolo = new GradientDrawable(); kolo.setShape(GradientDrawable.OVAL); kolo.setColor(SVETLA); cislo.setBackground(kolo);
+        FrameLayout sCislem = new FrameLayout(c); sCislem.addView(ikona); sCislem.addView(cislo, new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.BOTTOM | Gravity.RIGHT));
+        LinearLayout texty = new LinearLayout(c); texty.setOrientation(LinearLayout.VERTICAL);
+        dalka = text(0xFFFFFFFF, true); dalka.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        nazev = text(0xFFC3D6D6, false); nazev.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11); nazev.setEllipsize(TextUtils.TruncateAt.END);
         texty.addView(dalka); texty.addView(nazev);
-        radek.addView(ikona); radek.addView(texty); radek.addView(sipka);
-        radekPotom = new LinearLayout(c); radekPotom.setGravity(Gravity.CENTER_VERTICAL);
-        pak = text(0xFF9DB6B6, false); pak.setText("pak"); ikonaPotom = new ImageView(c); potom = text(0xFFDCE9E9, false); potom.setEllipsize(TextUtils.TruncateAt.END);
-        radekPotom.addView(pak); radekPotom.addView(ikonaPotom); radekPotom.addView(potom);
-        postup = text(0xFF9DB6B6, false);
+        LinearLayout.LayoutParams tl = rozmer(0, 0, 6); tl.width = 0; tl.height = LinearLayout.LayoutParams.WRAP_CONTENT; tl.weight = 1;
+        radek.addView(sCislem, rozmer(30, 30, 0)); radek.addView(texty, tl); radek.addView(sipka, rozmer(26, 26, 4));
+        koren.addView(radek);
+        pak = new Radek("pak");
+        vyrez = new Vyrez(c);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)); vl.topMargin = dp(6); koren.addView(vyrez, vl);
+        for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek("" + (i + 2));
+        postup = text(0xFF9DB6B6, false); postup.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); ol.topMargin = dp(6); koren.addView(postup, ol);
         hotovo = text(0xFF052E2A, true); hotovo.setText("✓  Hotovo"); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
         hotovo.setOnClickListener(v -> { zvetsi(false); poHotovo.run(); });
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)); hl.topMargin = dp(8);
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);   // šířku určuje nejdelší řádek, žádný se neořízne
-        koren.addView(radek, rl); koren.addView(radekPotom); koren.addView(postup); koren.addView(hotovo, hl);
-        p = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)); hl.topMargin = dp(6); koren.addView(hotovo, hl);
+        p = new WindowManager.LayoutParams(dp(SIRKA), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT; p.setTitle("NavigaceOkenko");
-        p.x = Pruvodce.pamet(c).getInt("okenkoX", dp(10)); p.y = Pruvodce.pamet(c).getInt("okenkoY", dp(120));
+        domaX = p.x = Pruvodce.pamet(c).getInt("okenkoX", dp(10)); domaY = p.y = Pruvodce.pamet(c).getInt("okenkoY", dp(120));
         krizek = new FrameLayout(c); kolecko = text(0xFFFFFFFF, true); kolecko.setText("✕"); kolecko.setGravity(Gravity.CENTER); kolecko.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
         krizek.addView(kolecko, new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER));
         koren.setOnTouchListener(new View.OnTouchListener() {
@@ -84,13 +114,13 @@ class Okenko {
                     case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); px = p.x; py = p.y; tah = false; break;
                     case MotionEvent.ACTION_MOVE:
                         if (!tah && Math.hypot(dx, dy) > ViewConfiguration.get(c).getScaledTouchSlop()) { tah = true; ukazKrizek(); }
-                        if (tah) { pretazeno = true; p.x = px + (int) dx; p.y = py + (int) dy; srovnej(); mirim(e.getRawX(), e.getRawY()); }
+                        if (tah) { domaX = px + (int) dx; domaY = py + (int) dy; srovnej(); domaX = p.x; domaY = p.y; mirim(e.getRawX(), e.getRawY()); }
                         break;
                     case MotionEvent.ACTION_UP:
                         boolean zavrit = nadKrizkem;
                         schovejKrizek();
                         if (zavrit) koren.post(poZavreni);
-                        else if (tah) Pruvodce.pamet(c).edit().putInt("okenkoX", p.x).putInt("okenkoY", p.y).apply();
+                        else if (tah) Pruvodce.pamet(c).edit().putInt("okenkoX", domaX).putInt("okenkoY", domaY).apply();
                         else if (e.getEventTime() - e.getDownTime() >= 400) break;
                         else if (!velke) zvetsi(true);
                         else c.startActivity(new Intent(c, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
@@ -102,7 +132,6 @@ class Okenko {
             }
         });
         koren.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) koren.post(this::srovnej); });
-        rozmery();
     }
 
     private void ukazKrizek() {
@@ -140,50 +169,37 @@ class Okenko {
     }
     private int dp(float x) { return Math.round(x * c.getResources().getDisplayMetrics().density); }
 
-    /** Celé okénko zůstane na displeji, i když se zvětší nebo otočíš telefon. */
+    /** Celé okénko zůstane na displeji, i když se rozbalí nebo otočíš telefon. */
     private void srovnej() {
         if (!pridano) return;
         DisplayMetrics d = c.getResources().getDisplayMetrics();
-        p.x = Math.max(0, Math.min(p.x, d.widthPixels - koren.getWidth()));
-        p.y = Math.max(0, Math.min(p.y, d.heightPixels - koren.getHeight()));
+        p.x = Math.max(0, Math.min(domaX, d.widthPixels - koren.getWidth()));
+        p.y = Math.max(0, Math.min(domaY, d.heightPixels - koren.getHeight()));
         wm.updateViewLayout(koren, p);
     }
 
-    private void rozmery() {
-        umisti(ikona, 30 * mira, 0); umisti(sipka, 26 * mira, 8); umisti(ikonaPotom, 16 * mira, 4);
-        LinearLayout.LayoutParams t = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); t.leftMargin = dp(6); texty.setLayoutParams(t); texty.setMinimumWidth(dp(62 * mira)); potom.setPadding(dp(4), 0, 0, 0);
-        dalka.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16 * mira); nazev.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11 * mira);
-        for (TextView x : new TextView[]{pak, potom, postup}) x.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11 * mira);
-        LinearLayout.LayoutParams r = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); r.topMargin = dp(4 * mira); radekPotom.setLayoutParams(r);
-        LinearLayout.LayoutParams o = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); o.topMargin = dp(5); postup.setLayoutParams(o);
-        int k = dp(6 * mira); koren.setPadding(k, k, k + dp(2), k);
-    }
-    private void umisti(ImageView v, float strana, float vlevo) {
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(strana), dp(strana)); l.leftMargin = dp(vlevo); v.setLayoutParams(l);
+    private LinearLayout.LayoutParams rozmer(float sirka, float vyska, float vlevo) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(sirka), dp(vyska)); l.leftMargin = dp(vlevo); return l;
     }
 
     private void zvetsi(boolean ano) {
         koren.removeCallbacks(sbal);
-        if (ano) koren.postDelayed(sbal, 8000);      // zapomenuté velké okénko by překáželo ve hře
+        if (ano) koren.postDelayed(sbal, 8000);      // zapomenuté rozbalené okénko by překáželo ve hře
         if (velke == ano) return;
-        if (ano) { maleX = p.x; maleY = p.y; pretazeno = false; } else if (!pretazeno) { p.x = maleX; p.y = maleY; }
         velke = ano; ukaz();
-        if (zmena != null) zmena.cancel();
-        zmena = ValueAnimator.ofFloat(mira, ano ? 1.3f : 1f).setDuration(200);
-        zmena.addUpdateListener(a -> { mira = (float) a.getAnimatedValue(); rozmery(); });
-        zmena.start();
-        srovnej();
     }
 
     private static void napis(TextView t, String s) { if (!TextUtils.equals(t.getText(), s)) t.setText(s); }
     private static void obrazek(ImageView v, Bitmap b) { if (b == null) v.setVisibility(View.GONE); else { v.setVisibility(View.VISIBLE); v.setImageBitmap(b); } }
 
     private void ukaz() {
-        obrazek(ikona, udaje.obr); obrazek(ikonaPotom, udaje.obrPotom);
-        nazev.setMaxWidth(dp(velke ? 170 : 100)); potom.setMaxWidth(dp(velke ? 210 : 125));   // dlouhé vlastní jméno okénko neroztáhne
-        napis(nazev, velke ? udaje.nazev : udaje.kratce); napis(dalka, udaje.metry);
-        radekPotom.setVisibility(udaje.potom == null ? View.GONE : View.VISIBLE);
-        if (udaje.potom != null) napis(potom, velke ? udaje.potom : udaje.potomKratce);
+        boolean otevrene = velke || udaje.rozbal; int n = udaje.body.size();
+        obrazek(ikona, udaje.obr); napis(nazev, udaje.kratce); napis(dalka, udaje.metry);
+        cislo.setVisibility(otevrene && n > 1 ? View.VISIBLE : View.GONE);
+        pak.ukaz(otevrene ? null : udaje.potom);
+        vyrez.setVisibility(otevrene && udaje.vimKde ? View.VISIBLE : View.GONE);
+        if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah);
+        for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i + 1 < n ? udaje.body.get(i + 1) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
         hotovo.setVisibility(velke ? View.VISIBLE : View.GONE);
         sipka.setVisibility(Float.isNaN(udaje.uhel) ? View.INVISIBLE : View.VISIBLE);
@@ -201,7 +217,6 @@ class Okenko {
     void schovej() {
         koren.removeCallbacks(sbal);
         schovejKrizek();
-        if (zmena != null) zmena.cancel();
         if (pridano) wm.removeView(koren);
         pridano = false;
     }
