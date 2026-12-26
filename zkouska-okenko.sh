@@ -45,10 +45,18 @@ python3 - <<'PY'
 from PIL import Image
 import sys
 b=[Image.open('snimky/%s.png'%x).convert('RGB').crop((30,560,400,860)) for x in ('v6-ulice','v7-plus','v8-minus')]
-ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # počítají se i tlačítka, proto rozhoduje, že po oddálení ulic přibude;print('bodů ulic',ulic)
+ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # počítají se i tlačítka, proto rozhoduje, že po oddálení ulic přibude
+print('bodů ulic',ulic)
 sys.exit(0 if ulic[2]>ulic[1]+2000 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
 PY
 zkus "v mapce jsou ulice a přiblížení se mění" $?
+# mapa pošle ulice až za běhu trasy (první otevření po instalaci): okénko je musí ukázat bez nového spuštění
+bodu(){ adb exec-out screencap -p > snimky/$1.png; python3 -c "
+from PIL import Image
+print(sum(1 for p in Image.open('snimky/$1.png').convert('RGB').crop((30,560,400,860)).getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72))"; }
+otevri; sleep 4; node strana.mjs 'NavigaceApp.ulice("zkouska","0,0,0,0|0,1"),1'; domu; je; jsem $M; U0=$(bodu v9-bez-ulic)
+otevri; sleep 2; node strana.mjs 'NavigaceApp.ulice("zkouska2",NAV_SIT.n.join()+"|"+NAV_SIT.e.join()),1'; domu; je; jsem $M; U1=$(bodu v10-ulice-za-behu); echo "ulice za běhu: $U0 -> $U1"
+[ "$U1" -gt $((U0+1000)) ]; zkus "ulice poslané za běhu se v okénku ukážou" $?
 jsem $(node strana.mjs "(()=>{const b=NAV_DEN.body;return (b[0].ll[1]*.7+b[1].ll[1]*.3)+' '+(b[0].ll[0]*.7+b[1].ll[0]*.3)})()" | sed 's/.*-> //'); adb exec-out screencap -p > snimky/v5-zacatek.png
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("porad"),NavigaceApp.vyrezStav()'; domu; je; jsem 16.6600 49.2400; set -- $(mira); adb exec-out screencap -p > snimky/v4-porad.png; [ "$2" -gt $((H*2)) ]; zkus "volba Pořád ho nechá rozbalené i o samotě" $?
 otevri; sleep 3; node strana.mjs 'NavigaceApp.vyrez("klepnuti"),NavigaceApp.vyrezStav()'; domu; je; jsem $M; set -- $(mira); [ "$2" = "$H" ]; zkus "volba Po klepnutí ho mezi zastávkami nechá malé" $?
