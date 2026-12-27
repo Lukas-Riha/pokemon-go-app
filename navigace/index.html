@@ -117,7 +117,7 @@
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="navigace-3d-vzhled.js?v=5a967bcb"></script>
-<script src="navigace-data.js?v=f558e19f"></script>
+<script src="navigace-data.js?v=8f1c7416"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -769,7 +769,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='81421870';                                   // otisk doplní nahrávání
+var VERZE='efec1e32';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
@@ -1406,7 +1406,18 @@ function nezhasinej(){
 document.addEventListener('visibilitychange',nezhasinej);document.addEventListener('pointerdown',nezhasinej,{once:true});nezhasinej();
 
 kresli();vezmiZAplikace();plusZOkenka();
-if(cekaNovaTrasa)hlaska('Je tu nová trasa. Nasadí ji Celé pořadí → Začít znovu (smaže odškrtnuté i tvoje body).');
+// Rozešlé trase se nová nevnutí, ale co k ní během dne přibylo při cestě, se doplní, pokud to máš ještě před sebou.
+function doplnTrasu(){
+  var rada=DEN.body.map(function(b){return b.id;}),pribylo=0;
+  DEN.doplneno.slice().sort(function(a,b){return rada.indexOf(b)-rada.indexOf(a);}).forEach(function(id){   // odzadu, ať se má každý před co postavit
+    var kam=S.poradi.indexOf(rada[rada.indexOf(id)+1]);
+    if(kam<0||S.poradi.indexOf(id)>=0||S.hotove.indexOf(id)>=0)return;
+    S.poradi.splice(kam,0,id);pribylo++;
+  });
+  S.verze=DEN.verze;posledniCil=null;uloz();kresli();if(pribylo)hlaska('Přibylo zastávek při cestě: '+pribylo+'.');
+}
+if(cekaNovaTrasa&&DEN.doplneno)doplnTrasu();
+else if(cekaNovaTrasa)hlaska('Je tu nová trasa. Nasadí ji Celé pořadí → Začít znovu (smaže odškrtnuté i tvoje body).');
 })();
 </script>
 </body>
