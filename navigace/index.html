@@ -769,7 +769,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='d718c83b';                                   // otisk doplní nahrávání
+var VERZE='aa476b1b';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
@@ -920,7 +920,7 @@ function ukonci(){
   if(S.bezi&&S.zacatek)S.cas=(S.cas||0)+Date.now()-S.zacatek;
   S.bezi=false;S.zacatek=S.stopa=null;uloz();nezhasinej();kresli();karta(false);oslava();
 }
-function presun(id,kam){zmena(function(){
+function presun(id,kam){zmena(function(){if(!kam)S.drzet=id;
   S.hotove=S.hotove.filter(function(x){return x!==id;});
   S.poradi=S.poradi.filter(function(x){return x!==id;});S.poradi.splice(Math.max(0,Math.min(kam,S.poradi.length)),0,id);});}
 // kam nový bod vložit, aby se pro něj co nejmíň zacházelo; i před zastávku, ke které se právě jde
