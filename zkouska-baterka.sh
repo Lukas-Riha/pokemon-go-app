@@ -13,11 +13,12 @@ mer(){
   for i in $(seq 8); do adb emu geo fix 16.60899 49.2091 230 8 0 >/dev/null; sleep 2; done
   node strana.mjs spustit || return 1; node strana.mjs 'NavigaceApp.vyrez("porad"),NavigaceApp.uliceStav()'
   adb shell input keyevent HOME; sleep 12                  # ať doběhne, co ještě dělá schovaná mapa
-  adb shell dumpsys gfxinfo $B reset >/dev/null; local a z; a=$(takty)
+  adb shell dumpsys gfxinfo $B reset >/dev/null; local a z pid; pid=$(adb shell pidof $B); a=$(takty)
   for k in $(seq 40); do                                   # chůze na jih, telefon se v ruce kýve o ±15°
     adb emu geo fix 16.60899 "$(awk "BEGIN{printf \"%.6f\",49.2091-0.000012*$k}")" 230 8 1.9 >/dev/null
     for u in 15 -15; do adb emu sensor set magnetic-field "$(awk "BEGIN{r=$u*3.14159/180;printf \"%.2f:%.2f:-40\",-20*sin(r),20*cos(r)}")" >/dev/null; sleep .6; done
   done
+  [ -n "$pid" ] && [ "$(adb shell pidof $B)" = "$pid" ] || { echo "FAIL $2: aplikace během chůze skončila"; return 1; }
   z=$(takty); PRACE=$((z-a)); SNIMKU=$(snimku); adb exec-out screencap -p > snimky/$2.png; echo "$2: práce procesoru $PRACE setin vteřiny, překresleno ${SNIMKU:-?}×"
 }
 mer out/vydana.apk vydana || exit 1; P1=$PRACE; mer out/navigace.apk nova || exit 1; P2=$PRACE

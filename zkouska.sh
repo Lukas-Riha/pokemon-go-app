@@ -20,6 +20,7 @@ if [ -z "$(adb shell pidof $B)" ]; then   # čerstvý emulátor občas restartuj
 fi
 node ladeni.mjs; zkus "mapa je vidět po celém okně" $?; adb exec-out screencap -p > snimky/1-mapa.png
 node strana.mjs spustit; zkus "trasa jde spustit" $?
+node strana.mjs '__ukazBod(NAV_DEN.body[0].id),[...document.querySelectorAll("#bodAkce button")].find(x=>x.textContent=="Jít sem teď").click(),1'   # první zastávka zůstane první, ať je k čemu měřit
 node strana.mjs 'NavigaceApp.vyrez("klepnuti")'     # samotné rozbalování zkouší zkouska-okenko.sh
 adb shell input keyevent HOME; sleep 3
 dojdi 49.2111 16.60899
