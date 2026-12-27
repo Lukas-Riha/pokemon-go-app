@@ -359,8 +359,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         }
         int konec = 0;
         for (int i : vidim) { u.body.add(bod(a, konec, i)); konec = i; }
-        int misto = Math.min(V_RADE, u.body.size());   // v seznamu hned za nejbližšími v pořadí
-        for (int i : mimo.subList(0, Math.min(MIMO, mimo.size()))) { Vyrez.Bod b = bod(a, i, i); b.mimo = true; b.kus = "blízko"; u.body.add(misto++, b); }
+        for (int i : mimo.subList(0, Math.min(MIMO, mimo.size()))) { Vyrez.Bod b = bod(a, i, i); b.mimo = true; b.kus = "blízko"; u.body.add(b); }
         for (int i = 0; tady != null && i <= konec; i++) {
             JSONArray c = a.optJSONObject(i).optJSONArray("cara"); if (c == null || c.length() < 2) continue;
             float[] f = new float[c.length() * 2];

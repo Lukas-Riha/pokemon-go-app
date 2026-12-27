@@ -82,7 +82,9 @@ class Vyrez extends View {
         g.save(); g.clipPath(cesta); g.drawColor(0xFF0E1D26);
         if (ulice != null) {
             g.save(); g.translate(w / 2 - stredX * meritko, h / 2 + stredY * meritko); g.scale(meritko, -meritko); g.rotate((float) Math.toDegrees(smer)); g.translate(uliceX, uliceY);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(1.6f * d / meritko); p.setColor(0xFF34505E); int kolik = vyberUlice((float) Math.hypot(w, h) / 2 / meritko); g.drawLines(videt, 0, kolik, p);   // výběr smí pole vyměnit za větší g.restore();
+            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(1.6f * d / meritko); p.setColor(0xFF34505E);
+            int kolik = vyberUlice((float) Math.hypot(w, h) / 2 / meritko);   // zvlášť: výběr smí pole vyměnit za větší
+            g.drawLines(videt, 0, kolik, p); g.restore();
         }
         p.setStyle(Paint.Style.FILL); p.setColor(0x1697F0D0); g.drawCircle(jaX, jaY, dosah * meritko, p);   // kam už dosáhneš
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d); p.setColor(0x6697F0D0); g.drawCircle(jaX, jaY, dosah * meritko, p);

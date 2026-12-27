@@ -21,6 +21,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Malé okénko přes ostatní aplikace: kam se jde, jak daleko a co přijde potom. Šířku má stálou, rozbaluje se jen dolů: samo o mapku a seznam, když je kolem víc zastávek, klepnutím i o Hotovo a plus; dalším klepnutím otevře mapu, přetažením dolů na křížek se navigace zavře. */
@@ -220,7 +221,9 @@ class Okenko {
         pak.ukaz(otevrene ? null : udaje.potom);
         mapka.setVisibility(otevrene && udaje.vimKde ? View.VISIBLE : View.GONE);
         if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah, udaje.ulice, udaje.uliceX, udaje.uliceY);
-        for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i + 1 < n ? udaje.body.get(i + 1) : null);
+        List<Vyrez.Bod> radky = new ArrayList<>(udaje.body.subList(1, n));
+        for (int i = radky.size() - 1; i >= 3 && radky.size() > RADKU; i--) if (!radky.get(i).mimo) radky.remove(i);   // co se nevejde, je aspoň v mapce; červené mají přednost
+        for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i < radky.size() ? radky.get(i) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
         tlacitka.setVisibility(velke ? View.VISIBLE : View.GONE);
         sipka.setVisibility(Float.isNaN(udaje.uhel) ? View.INVISIBLE : View.VISIBLE);

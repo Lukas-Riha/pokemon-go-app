@@ -37,7 +37,7 @@ jsem $M; set -- $(mira); echo "mezi zastávkami $1x$2"; adb exec-out screencap -
 S1=$(stred); set -- $S1; adb shell input tap $1 $2; sleep 2; set -- $(mira); echo "po klepnutí $1x$2"; adb exec-out screencap -p > snimky/v3-hotovo.png; [ "$1" = "$W" ] && [ "$2" -gt $((H*2+100)) ]; zkus "klepnutím přibude Hotovo, šířka zůstane" $?
 # plus vedle Hotovo otevře mapu rovnou s oknem Nový bod; po zavření se zase ukáže to, co bylo pod okénkem
 novy(){ node strana.mjs 'document.getElementById("oVlozit").classList.contains("otevrene")' | grep -q "true$"; }
-vpredu(){ adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -q "$B/.Mapa"; }
+vpredu(){ local a; a=$(adb shell dumpsys activity activities | tr -d '\r' | grep -E "topResumedActivity|mResumedActivity"); [[ "$a" == *"$B/.Mapa"* ]]; }
 set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $(($3-75)) $(($4-75)); sleep 5; vpredu && novy; zkus "plus v okénku otevře okno Nový bod" $?; adb exec-out screencap -p > snimky/v11-plus.png
 node strana.mjs 'document.getElementById("sour").value="49.20300, 16.60700",document.getElementById("bHned").click(),1'; sleep 4; ! vpredu && je; zkus "po přidání bodu se mapa schová a okénko je zpátky" $?
 adb exec-out screencap -p > snimky/v12-po-plusu.png
@@ -54,6 +54,8 @@ import sys
 b=[Image.open('snimky/%s.png'%x).convert('RGB').crop((30,560,400,860)) for x in ('v6-ulice','v7-plus','v8-minus')]
 ulic=[sum(1 for p in x.getdata() if 0x2B<=p[0]<=0x46 and 0x47<=p[1]<=0x68 and 0x55<=p[2]<=0x72) for x in b]   # počítají se i tlačítka, proto rozhoduje, že po oddálení ulic přibude
 print('bodů ulic',ulic)
+prvni=sum(1 for p in b[0].getdata() if abs(p[0]-0x97)<12 and abs(p[1]-0xF0)<12 and abs(p[2]-0xD0)<12); print('kroužek první zastávky',prvni)   # obří ikona = zapomenuté měřítko
+if prvni>3200: sys.exit(1)
 sys.exit(0 if ulic[2]>ulic[1]+2000 and b[0].tobytes()!=b[1].tobytes()!=b[2].tobytes() else 1)
 PY
 zkus "v mapce jsou ulice a přiblížení se mění" $?
