@@ -721,7 +721,7 @@ function vyberZ(box,moznosti,ted,dej){
   box.textContent='';moznosti.forEach(function(o){var x=document.createElement('button');x.className=o[0]===ted?'on':'';x.dataset.v=o[0];x.textContent=o[1];x.onclick=function(){dej(o[0]);};box.appendChild(x);});
 }
 // Aplikace se sama neaktualizuje: porovná se její číslo s poslední vydanou verzí a novou nabídne Nastavení i tečka na jeho tlačítku.
-var APLIKACE=46,aplikaceKdy=0;                         // poslední vydaná verze; doplní ji nahrávání stránky a pak si ji zjistí sama
+var APLIKACE=49,aplikaceKdy=0;                         // poslední vydaná verze; doplní ji nahrávání stránky a pak si ji zjistí sama
 function mojeAplikace(){
   var n=window.NavigaceApp;if(!n)return 0;
   return n.verze?n.verze():n.ulice?43:n.vyrez?40:1;   // starší aplikace své číslo neřeknou, pozná se podle toho, co umí
@@ -769,7 +769,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='2f11a972';                                   // otisk doplní nahrávání
+var VERZE='81421870';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
