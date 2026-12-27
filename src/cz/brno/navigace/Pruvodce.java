@@ -228,7 +228,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private void zeptejSeMapy(Location l, JSONObject prvni) {
         if (Mapa.ja == null || l.getAccuracy() > 30 || SystemClock.elapsedRealtime() - casDotazu < 20000 || zeptano != null && zeptano.distanceTo(l) < 8) return;
         JSONArray a = trasa.optJSONArray("stanice"); double blizko = Math.min(150, metru(l.getLatitude(), l.getLongitude(), prvni.optDouble("la"), prvni.optDouble("lo")) - 15);
-        boolean ptat = cesta(l.getLatitude(), l.getLongitude(), prvni)[2] > 35;
+        boolean ptat = cesta(l.getLatitude(), l.getLongitude(), prvni)[1] > 35;
         for (int i = 1; !ptat && i < a.length(); i++) ptat = metru(l.getLatitude(), l.getLongitude(), a.optJSONObject(i).optDouble("la"), a.optJSONObject(i).optDouble("lo")) < blizko;
         if (!ptat) return;
         casDotazu = SystemClock.elapsedRealtime(); zeptano = l;
@@ -285,10 +285,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         return Math.hypot(x, y);
     }
 
-    /** {metry po cestě, azimut kam teď jít, jak daleko jsi od čáry} */
+    /** {metry po cestě, jak daleko jsi od čáry} */
     static double[] cesta(double la, double lo, JSONObject s) {
         double cla = s.optDouble("la"), clo = s.optDouble("lo"), kx = 111320 * Math.cos(Math.toRadians(la)), ky = 111320;
-        double tx = (clo - lo) * kx, ty = (cla - la) * ky, delka = Math.hypot(tx, ty), vedle = 0;
+        double delka = Math.hypot((clo - lo) * kx, (cla - la) * ky), vedle = 0;
         JSONArray c = s.optJSONArray("cara");
         int n = c == null ? 0 : c.length();
         if (n > 1) {
@@ -301,15 +301,11 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
                 if (d < nej) { nej = d; usek = i; px = qx; py = qy; }
             }
             vedle = nej;
-            double m = nej, pred = 25, ax = px, ay = py; boolean mam = false;
-            for (int i = usek + 1; i < n; i++) {
-                double l = Math.hypot(x[i] - ax, y[i] - ay);
-                if (!mam) { if (l >= pred) { tx = ax + (x[i] - ax) * pred / l; ty = ay + (y[i] - ay) * pred / l; mam = true; } else { pred -= l; tx = x[i]; ty = y[i]; } }
-                m += l; ax = x[i]; ay = y[i];
-            }
+            double m = nej, ax = px, ay = py;
+            for (int i = usek + 1; i < n; i++) { m += Math.hypot(x[i] - ax, y[i] - ay); ax = x[i]; ay = y[i]; }
             delka = m + Math.hypot((clo - lo) * kx - ax, (cla - la) * ky - ay);
         }
-        return new double[]{delka, Math.toDegrees(Math.atan2(tx, ty)), vedle};
+        return new double[]{delka, vedle};
     }
 
     static String delka(double m) {
@@ -389,13 +385,14 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     private void spocti(JSONObject s) {
         smer = -1; uhel = mirim = Float.NaN; vDosahu = false;
         if (tady == null) { nadpis = metry = "Hledám polohu…"; return; }
-        double[] c = cesta(tady.getLatitude(), tady.getLongitude(), s);
-        vDosahu = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo")) <= s.optDouble("dosah", 20);
+        double primo = metru(tady.getLatitude(), tady.getLongitude(), s.optDouble("la"), s.optDouble("lo"));
+        vDosahu = primo <= s.optDouble("dosah", 20);
         // telefon v ruce: podle toho, kam míří; v kapse nebo v autě: podle toho, kam se pohybuješ
         boolean vRuce = sviti && tady.getSpeed() < 3;
         mirim = tady.hasBearing() && tady.getSpeed() > 0.8f && !vRuce ? tady.getBearing() : kam.ted();
-        if (!Float.isNaN(mirim)) { uhel = (float) (((c[1] - mirim) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
-        metry = vDosahu ? "V dosahu" : delka(c[0]);
+        // šipka míří rovnou na zastávku, kudy k ní ukazuje čára v mapce; pár metrů od ní by se jen točila podle chyby GPS
+        if (!Float.isNaN(mirim) && primo > 8) { uhel = (float) (((Math.toDegrees(Math.atan2(vychod(s.optDouble("lo")), sever(s.optDouble("la")))) - mirim) % 360 + 360) % 360); smer = Math.round(uhel / 45) % 8; }
+        metry = vDosahu ? "V dosahu" : delka(cesta(tady.getLatitude(), tady.getLongitude(), s)[0]);
         nadpis = metry + (smer < 0 ? "" : "  " + "↑↗→↘↓↙←↖".charAt(smer));
     }
 
