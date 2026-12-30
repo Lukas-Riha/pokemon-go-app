@@ -26,6 +26,8 @@
   #cilKde{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
   #cilKde b{font-size:clamp(28px,8vw,34px);letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums}
   #cilKde span{font-size:14px;color:var(--tlum);overflow:hidden;text-overflow:ellipsis}
+  #cilKde .legenda{white-space:normal;line-height:1.35}.legenda u{display:inline-block;white-space:nowrap;text-decoration:none;margin-right:8px}
+  .puntik{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
   #radekNazev{display:flex;align-items:center;gap:7px}#radekNazev #cilNazev{min-width:0}
   #potom{display:flex;align-items:center;gap:5px;flex:none;margin:-4px 0}
   #potom svg{width:15px;height:11px;fill:none;stroke:var(--tlum);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
