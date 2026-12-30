@@ -68,8 +68,11 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("navigace", MODE_PRIVATE); }
     static boolean maTrasu(Context c) {
         if (pamet(c).getBoolean("ukonceno", false)) return false;   // ukončená z oznámení, mapa o tom ještě neví
-        try { return new JSONObject(pamet(c).getString("trasa", "{}")).getJSONArray("stanice").length() > 0; } catch (JSONException e) { return false; }
+        try { return bezi(new JSONObject(pamet(c).getString("trasa", "{}"))); } catch (JSONException e) { return false; }
     }
+
+    /** Trasa běží, dokud ji někdo neukončí: i když je všechno hotové, jde přidat další bod. */
+    private static boolean bezi(JSONObject t) { JSONArray a = t.optJSONArray("stanice"); return t.optBoolean("bezi") || a != null && a.length() > 0; }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -90,7 +93,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         nacti();
         if (HOTOVO.equals(co)) hotovo();
         if (VYPNOUT.equals(co)) { pamet(this).edit().putBoolean("ukonceno", true).remove("trasa").apply(); trasa = new JSONObject(); }   // mapa si to po otevření převezme
-        if (dalsi() == null) { konec(); return START_NOT_STICKY; }
+        if (!bezi(trasa)) { konec(); return START_NOT_STICKY; }
         if (i == null) obnovPoUkonceni();
         else if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
         else if (!doPopredi()) { konec(); return START_NOT_STICKY; }
@@ -119,7 +122,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     /** Mapa se schovala nebo zase otevřela. */
     void mapaVidet(boolean ano) {
         if (ano) { prestan(); if (!vPopredi) doPopredi(); }
-        else { nacti(); naposled = ""; casOznameni = 0; if (dalsi() == null) { konec(); return; } poslouchej(); naOkenko(); }
+        else { nacti(); naposled = ""; casOznameni = 0; if (!bezi(trasa)) { konec(); return; } poslouchej(); naOkenko(); }
         if (vPopredi) getSystemService(NotificationManager.class).notify(CISLO, oznameni());
     }
 
@@ -135,7 +138,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
     void novaTrasa() {
         if (Mapa.vidno || !posloucham) return;
         nacti(); naposled = "";
-        if (dalsi() == null) { konec(); return; }
+        if (!bezi(trasa)) { konec(); return; }
         obnov(true); naOkenko();
     }
     /** Je okénko opravdu na displeji? */
@@ -167,7 +170,7 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_SCREEN_OFF); registerReceiver(displej, f);
         senzory();
         if (!posloucham) return;
-        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)), this::pridat, this::zavri);
+        if (Okenko.chce(this)) okenko = new Okenko(this, sipka(0), () -> startService(new Intent(this, Pruvodce.class).setAction(HOTOVO)), () -> startService(new Intent(this, Pruvodce.class).setAction(VYPNOUT)), this::pridat, this::zavri);
         obnov(true);
     }
 
@@ -319,9 +322,15 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
 
     private void naOkenko() {
         JSONObject s = dalsi();
-        if (okenko == null || s == null || Mapa.vidno || !getSystemService(PowerManager.class).isInteractive()) return;
-        spocti(s);
+        if (okenko == null || Mapa.vidno || !getSystemService(PowerManager.class).isInteractive()) return;
         Okenko.Udaje u = new Okenko.Udaje();
+        if (s == null) {                     // všechno hotové, trasa ale běží dál a čeká na další bod
+            int h = trasa.optInt("hotovo");
+            u.ceka = true; u.metry = h > 0 ? "Hotovo" : "Bez bodu"; u.kratce = h > 0 ? "přidej další" : "přidej první"; u.uhel = Float.NaN; u.body = new ArrayList<>();
+            u.postup = "hotovo " + h + "  ·  klepni pro mapu"; shluk = false;
+            okenko.nastav(u); return;
+        }
+        spocti(s);
         u.obr = obrazek(s); u.kratce = s.optString("kratce", s.optString("nazev")); u.metry = tady == null ? "GPS…" : metry; u.uhel = uhel; u.blizko = vDosahu;
         u.postup = trasa.optInt("hotovo") + " z " + trasa.optInt("celkem") + "  ·  klepni pro mapu";
         okoli(u);
@@ -401,10 +410,10 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
         long ted = SystemClock.elapsedRealtime();
         // když je vidět okénko nebo je displej zhasnutý, na oznámení se nikdo nedívá a každé překreslení stojí baterku
         long pauza = hned ? 900 : !sviti ? 30000 : okenkoVidet() ? 8000 : 2500;
-        if (s == null || Mapa.vidno || ted - casOznameni < pauza) return;
+        if (Mapa.vidno || ted - casOznameni < pauza) return;
         zmena = false;
-        spocti(s);
-        String nove = nadpis + s.optString("id");
+        if (s != null) spocti(s);
+        String nove = s == null ? "čeká" : nadpis + s.optString("id");
         if (nove.equals(naposled)) return;
         naposled = nove; casOznameni = ted;
         getSystemService(NotificationManager.class).notify(CISLO, oznameni());
@@ -420,8 +429,8 @@ public class Pruvodce extends Service implements LocationListener, SensorEventLi
             .setCategory(Notification.CATEGORY_NAVIGATION).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Mapa.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        if (s == null) return b.setContentTitle("Trasa je celá!").build();
         if (Mapa.vidno) return b.setContentTitle("Mapa je otevřená").setContentText("Když ji schováš, uvidíš tu další zastávku.").build();
+        if (s == null) return b.setContentTitle("Všechno hotovo").setContentText("Přidej další bod, nebo trasu ukonči.").addAction(new Notification.Action.Builder(null, "Ukončit", akce(VYPNOUT)).build()).build();
         spocti(s);
         int h = trasa.optInt("hotovo"), c = trasa.optInt("celkem");
         JSONObject pak = trasa.optJSONArray("stanice").optJSONObject(1);

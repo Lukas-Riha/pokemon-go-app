@@ -51,7 +51,7 @@ public class Mapa extends Activity {
     @Override protected void onCreate(Bundle stav) {
         super.onCreate(stav); ja = this;
         if (stav != null) adresa = stav.getString("adresa", ADRESA);
-        else if (Pruvodce.pamet(this).contains("zavreno")) adresa = Pruvodce.pamet(this).getString("adresa", ADRESA);   // po zavření křížkem se vrátí ke stejné trase
+        else if (Pruvodce.pamet(this).contains("zavreno") || Pruvodce.maTrasu(this)) adresa = Pruvodce.pamet(this).getString("adresa", ADRESA);   // po zavření křížkem nebo telefonem se vrátí ke stejné trase
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.HARDWARE.contains("ranchu")) WebView.setWebContentsDebuggingEnabled(true);   // jen v emulátoru, kvůli zkoušce
         novaMapa();
@@ -173,7 +173,7 @@ public class Mapa extends Activity {
         if (vidno || p.contains("zavreno") || !p.getBoolean("okenko", true) || !getSystemService(PowerManager.class).isInteractive()) return;
         boolean trasa = Pruvodce.maTrasu(this), smi = Settings.canDrawOverlays(this);
         if (trasa && smi && Pruvodce.ja != null && Pruvodce.ja.okenkoVidet()) { p.edit().remove("okenkoProc").apply(); return; }
-        String proc = !trasa ? "trasa nebyla spuštěná nebo už byla celá" : !smi ? "chybí povolení ukazovat se přes ostatní aplikace" : !smiPolohu() ? "chybí povolení k poloze" : Pruvodce.ja == null ? "telefon nepustil průvodce na pozadí" : "telefon okénko nevykreslil";
+        String proc = !trasa ? "trasa nebyla spuštěná" : !smi ? "chybí povolení ukazovat se přes ostatní aplikace" : !smiPolohu() ? "chybí povolení k poloze" : Pruvodce.ja == null ? "telefon nepustil průvodce na pozadí" : "telefon okénko nevykreslil";
         p.edit().putString("okenkoProc", new SimpleDateFormat("d. M. H:mm", Locale.ROOT).format(new Date()) + ", " + proc).apply();
         if (!trasa || !smi || zbyva == 0) return;
         if (Pruvodce.ja != null) { Pruvodce.ja.mapaVidet(true); Pruvodce.ja.mapaVidet(false); } else pruvodce();

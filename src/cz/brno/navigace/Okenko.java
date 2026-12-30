@@ -35,6 +35,7 @@ class Okenko {
     private final ImageView ikona, sipka;
     private final TextView dalka, nazev, cislo, postup;
     private final LinearLayout tlacitka;     // Hotovo a plus
+    private final TextView hotovo, plus;
     private final Vyrez vyrez;
     private final FrameLayout mapka;         // výřez a na něm tlačítka + a −
     private final Radek pak;                 // zavřené okénko: jedna další zastávka
@@ -52,6 +53,7 @@ class Okenko {
     /** Co se má ukázat. uhel: kam jít vzhledem k telefonu, NaN = nevím */
     static class Udaje {
         Bitmap obr; String kratce, metry, postup; float uhel; boolean blizko;
+        boolean ceka;                        // žádná další zastávka, trasa ale běží: nabídne se přidání bodu
         Vyrez.Bod potom;                     // null = tahle je poslední
         boolean rozbal, vimKde;              // má se mapka ukázat sama; je známá poloha
         List<Vyrez.Bod> body; List<float[]> cary; float smer, dosah, uliceX, uliceY; float[] ulice;   // první z bodů je ta, ke které se jde
@@ -79,7 +81,7 @@ class Okenko {
     static boolean chce(Context c) { return Pruvodce.pamet(c).getBoolean("okenko", true) && Settings.canDrawOverlays(c); }
 
     @SuppressLint("ClickableViewAccessibility")
-    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo, Runnable poPlus, Runnable poZavreni) {
+    Okenko(Context c, Bitmap obrSipky, Runnable poHotovo, Runnable poKonci, Runnable poPlus, Runnable poZavreni) {
         this.c = c;
         wm = c.getSystemService(WindowManager.class);
         koren = new LinearLayout(c); koren.setOrientation(LinearLayout.VERTICAL);
@@ -104,10 +106,10 @@ class Okenko {
         for (int i = 0; i < RADKU; i++) dalsi[i] = new Radek();
         postup = text(0xFF9DB6B6, false); postup.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
-        TextView hotovo = text(0xFF052E2A, true); hotovo.setText("✓ Hotovo"); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        hotovo = text(0xFF052E2A, true); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
-        hotovo.setOnClickListener(v -> { zvetsi(false); poHotovo.run(); });
-        TextView plus = text(0xFFFFFFFF, true); plus.setText("+"); plus.setGravity(Gravity.CENTER); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24); plus.setContentDescription("Přidat bod");
+        hotovo.setOnClickListener(v -> { boolean konci = udaje.ceka; zvetsi(false); (konci ? poKonci : poHotovo).run(); });
+        plus = text(0xFFFFFFFF, true); plus.setGravity(Gravity.CENTER); plus.setContentDescription("Přidat bod");
         GradientDrawable pz = new GradientDrawable(); pz.setColor(0xFF294754); pz.setStroke(dp(1), HRANA); pz.setCornerRadius(dp(14)); plus.setBackground(pz);
         plus.setOnClickListener(v -> { zvetsi(false); poPlus.run(); });
         tlacitka = new LinearLayout(c); LinearLayout.LayoutParams sh = rozmer(0, 46, 0); sh.width = 0; sh.weight = 1; tlacitka.addView(hotovo, sh); tlacitka.addView(plus, rozmer(44, 46, 6));
@@ -221,11 +223,17 @@ class Okenko {
         pak.ukaz(otevrene ? null : udaje.potom);
         mapka.setVisibility(otevrene && udaje.vimKde ? View.VISIBLE : View.GONE);
         if (otevrene && udaje.vimKde) vyrez.nastav(udaje.body, udaje.cary, udaje.smer, udaje.dosah, udaje.ulice, udaje.uliceX, udaje.uliceY);
-        List<Vyrez.Bod> radky = new ArrayList<>(udaje.body.subList(1, n));
+        List<Vyrez.Bod> radky = new ArrayList<>(udaje.body.subList(Math.min(1, n), n));
         for (int i = radky.size() - 1; i >= 3 && radky.size() > RADKU; i--) if (!radky.get(i).mimo) radky.remove(i);   // co se nevejde, je aspoň v mapce; červené mají přednost
         for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i < radky.size() ? radky.get(i) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
-        tlacitka.setVisibility(velke ? View.VISIBLE : View.GONE);
+        tlacitka.setVisibility(velke || udaje.ceka ? View.VISIBLE : View.GONE);
+        boolean samo = udaje.ceka && !velke;   // malé okénko bez zastávky: plus přes celou šířku, ukončit jde až po zvětšení
+        napis(hotovo, udaje.ceka ? "Ukončit" : "✓ Hotovo"); hotovo.setVisibility(samo ? View.GONE : View.VISIBLE);
+        if (!TextUtils.equals(plus.getText(), samo ? "+ Přidat bod" : "+")) {
+            plus.setText(samo ? "+ Přidat bod" : "+"); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, samo ? 15 : 24);
+            LinearLayout.LayoutParams l = rozmer(samo ? 0 : 44, 46, samo ? 0 : 6); l.weight = samo ? 1 : 0; plus.setLayoutParams(l);
+        }
         sipka.setVisibility(Float.isNaN(udaje.uhel) ? View.INVISIBLE : View.VISIBLE);
         if (!Float.isNaN(udaje.uhel)) sipka.setRotation(udaje.uhel);
         if (sviti != null && sviti == udaje.blizko) return;
