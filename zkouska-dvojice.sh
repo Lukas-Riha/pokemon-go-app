@@ -43,6 +43,7 @@ for k in 1 2; do
   P=$(adb shell pidof $B); adb shell kill -9 $P
   for q in $(seq 25); do sleep 1; N=$(adb shell pidof $B); [ -n "$N" ] && [ "$N" != "$P" ] && [ -n "$(ram)" ] && break; done
   sleep 2; N=$(adb shell pidof $B); [ -n "$N" ] && [ "$N" != "$P" ] && [ -n "$(ram)" ]; zkus "po ukončení telefonem č. $k se okénko samo vrátí (za $q s)" $?
+  adb shell input keyevent HOME; sleep 2   # Nastavení Androidu na své obrazovce skrývá všechna cizí okénka a klepnutí by šlo do něj
   adb exec-out screencap -p > snimky/navrat$k.png; sleep 8; A=$(ozn)
   for i in 1 2 3 4 5 6 7 8; do adb emu geo fix 16.60899 "$(awk "BEGIN{printf \"%.6f\",49.2111+0.00006*$i}")" 230 8 3 >/dev/null; sleep 2; done; C=$(ozn); echo "vzdálenost: $A -> $C"
   [ -n "$C" ] && [ "$A" != "$C" ]; zkus "a dál měří vzdálenost" $?
