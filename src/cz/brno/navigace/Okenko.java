@@ -110,7 +110,7 @@ class Okenko {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
         hotovo = text(0xFF052E2A, true); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
-        hotovo.setOnClickListener(v -> { 
+        hotovo.setOnClickListener(v -> {
             boolean konci = udaje.ceka;
             if (konci && SystemClock.elapsedRealtime() - odskrtnuto < 1200) return;   // dvojité klepnutí na poslední Hotovo nesmí trasu ukončit
             odskrtnuto = SystemClock.elapsedRealtime(); zvetsi(false); (konci ? poKonci : poHotovo).run();
@@ -118,7 +118,7 @@ class Okenko {
         TextView plus = text(0xFFFFFFFF, true); plus.setText("+"); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24); plus.setGravity(Gravity.CENTER); plus.setContentDescription("Přidat bod");
         GradientDrawable pz = new GradientDrawable(); pz.setColor(0xFF294754); pz.setStroke(dp(1), HRANA); pz.setCornerRadius(dp(14)); plus.setBackground(pz);
         plus.setOnClickListener(v -> { zvetsi(false); poPlus.run(); });
-        tlacitka = new LinearLayout(c); LinearLayout.LayoutParams sh = rozmer(0, 46, 0); sh.width = 0; sh.weight = 1; tlacitka.addView(hotovo, sh); tlacitka.addView(plus, rozmer(44, 46, 6));
+        tlacitka = new LinearLayout(c); tlacitka.setBaselineAligned(false); LinearLayout.LayoutParams sh = rozmer(0, 46, 0); sh.width = 0; sh.weight = 1; tlacitka.addView(hotovo, sh); tlacitka.addView(plus, rozmer(44, 46, 6));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); hl.topMargin = dp(6); koren.addView(tlacitka, hl);
         p = new WindowManager.LayoutParams(dp(SIRKA), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
