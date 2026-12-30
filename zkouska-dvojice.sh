@@ -9,7 +9,8 @@ ozn(){ adb shell dumpsys notification --noredact | tr -d '\r' | grep -A60 "pkg=$
 bezi(){ adb shell dumpsys activity activities | tr -d '\r' | grep -E "[rR]esumedActivity.*$1" >/dev/null; }
 cekej(){ for q in $(seq 12); do bezi "$1" && return 0; sleep 1; done; return 1; }
 uloha(){ adb shell dumpsys activity activities | tr -d '\r' | grep -E "Hist .*$B/.Mapa" | head -1 | grep -oE " t[0-9]+" | tr -dc 0-9; }
-nahoru(){ adb shell dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage "$(uloha)" 0 >/dev/null; }
+# dvojice po otevření často naskočí sama; přidat do ní znovu úlohu, která v ní už je, shodí systémové rozhraní Androidu 14
+nahoru(){ bezi "$B/.Mapa" && bezi "$J" && return 0; adb shell dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage "$(uloha)" 0 >/dev/null; }
 ikona(){ adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $B/.Mapa >/dev/null 2>&1; }
 adb root >/dev/null; sleep 4; adb wait-for-device
 adb install -r out/navigace.apk
