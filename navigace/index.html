@@ -117,7 +117,7 @@
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" integrity="sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs=" crossorigin=""></script>
 <script src="navigace-3d-vzhled.js?v=5a967bcb"></script>
-<script src="navigace-data.js?v=f51923a5"></script>
+<script src="navigace-data.js?v=4b225980"></script>
 <script src="navigace-jmena.js?v=48b72eaf"></script>
 <script>
 (function(){
@@ -154,7 +154,7 @@ if(!DEN||!window.maplibregl){$('cilNazev').textContent='Nepodařilo se načíst 
 /* ---------- body a stav ---------- */
 var JMENA={613:'Cubchoo',10176:'Darumaka',220:'Swinub',361:'Snorunt',363:'Spheal',459:'Snover',582:'Vanillite',63:'Abra',190:'Aipom',728:'Popplio'};
 var AKCE={63:'#eab308',190:'#a855f7',728:'#2563eb'};   // úkoly z akce mají každý druh svou barvu, ať jdou zdálky rozeznat
-var VECI_OBR='https://raw.githubusercontent.com/PokeMiners/pogo_assets/master/Images/Items/',VECI={candy:['Rare Candy','#db2777','Item_1301.png'],fuze:['Lunar Fusion Energy','#0e7490','item_1350.png']};
+var VECI_OBR='https://raw.githubusercontent.com/PokeMiners/pogo_assets/master/Images/Items/',VECI={candy:['Rare Candy','#db2777','Item_1301.png'],poffin:['Poffin','#92400e','Item_0704.png']};
 function barvaBodu(b){return b.vec?VECI[b.vec][1]:b.t==='i'&&AKCE[b.sp]||'';}
 var JEN_BODY=!NOVA&&!DEN.body.length;                 // den bez trasy: body jsou jen na mapě a vybírá si z nich člověk sám
 var BODY={}; DEN.body.concat(DEN.mimo).forEach(function(b){BODY[b.id]=b;});
@@ -775,7 +775,7 @@ $('bPlocha').onclick=function(){
 if('serviceWorker' in navigator&&/\/navigace\/$/.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* ---------- nová podoba stránky ---------- */
 // Aplikace drží stránku otevřenou i dny, proto se při každém návratu zeptá, jestli nevyšla novější. Postup je uložený, takže se smí načíst znovu.
-var VERZE='a593f614';                                   // otisk doplní nahrávání
+var VERZE='0458b44b';                                   // otisk doplní nahrávání
 function obnovStranku(){
   if(VERZE==='mistni'||document.visibilityState!=='visible')return;
   fetch('verze.txt',{cache:'no-store'}).then(function(o){return o.ok?o.text():VERZE;}).then(function(v){
