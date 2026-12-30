@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -35,7 +36,8 @@ class Okenko {
     private final ImageView ikona, sipka;
     private final TextView dalka, nazev, cislo, postup;
     private final LinearLayout tlacitka;     // Hotovo a plus
-    private final TextView hotovo, plus;
+    private final TextView hotovo;
+    private long odskrtnuto;
     private final Vyrez vyrez;
     private final FrameLayout mapka;         // výřez a na něm tlačítka + a −
     private final Radek pak;                 // zavřené okénko: jedna další zastávka
@@ -108,8 +110,12 @@ class Okenko {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); pl.topMargin = dp(6); koren.addView(postup, pl);
         hotovo = text(0xFF052E2A, true); hotovo.setGravity(Gravity.CENTER); hotovo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         GradientDrawable z = new GradientDrawable(); z.setColor(SVETLA); z.setCornerRadius(dp(14)); hotovo.setBackground(z);
-        hotovo.setOnClickListener(v -> { boolean konci = udaje.ceka; zvetsi(false); (konci ? poKonci : poHotovo).run(); });
-        plus = text(0xFFFFFFFF, true); plus.setGravity(Gravity.CENTER); plus.setContentDescription("Přidat bod");
+        hotovo.setOnClickListener(v -> { 
+            boolean konci = udaje.ceka;
+            if (konci && SystemClock.elapsedRealtime() - odskrtnuto < 1200) return;   // dvojité klepnutí na poslední Hotovo nesmí trasu ukončit
+            odskrtnuto = SystemClock.elapsedRealtime(); zvetsi(false); (konci ? poKonci : poHotovo).run();
+        });
+        TextView plus = text(0xFFFFFFFF, true); plus.setText("+"); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24); plus.setGravity(Gravity.CENTER); plus.setContentDescription("Přidat bod");
         GradientDrawable pz = new GradientDrawable(); pz.setColor(0xFF294754); pz.setStroke(dp(1), HRANA); pz.setCornerRadius(dp(14)); plus.setBackground(pz);
         plus.setOnClickListener(v -> { zvetsi(false); poPlus.run(); });
         tlacitka = new LinearLayout(c); LinearLayout.LayoutParams sh = rozmer(0, 46, 0); sh.width = 0; sh.weight = 1; tlacitka.addView(hotovo, sh); tlacitka.addView(plus, rozmer(44, 46, 6));
@@ -228,12 +234,7 @@ class Okenko {
         for (int i = 0; i < RADKU; i++) dalsi[i].ukaz(otevrene && i < radky.size() ? radky.get(i) : null);
         napis(postup, udaje.postup); postup.setVisibility(velke ? View.VISIBLE : View.GONE);
         tlacitka.setVisibility(velke || udaje.ceka ? View.VISIBLE : View.GONE);
-        boolean samo = udaje.ceka && !velke;   // malé okénko bez zastávky: plus přes celou šířku, ukončit jde až po zvětšení
-        napis(hotovo, udaje.ceka ? "Ukončit" : "✓ Hotovo"); hotovo.setVisibility(samo ? View.GONE : View.VISIBLE);
-        if (!TextUtils.equals(plus.getText(), samo ? "+ Přidat bod" : "+")) {
-            plus.setText(samo ? "+ Přidat bod" : "+"); plus.setTextSize(TypedValue.COMPLEX_UNIT_DIP, samo ? 15 : 24);
-            LinearLayout.LayoutParams l = rozmer(samo ? 0 : 44, 46, samo ? 0 : 6); l.weight = samo ? 1 : 0; plus.setLayoutParams(l);
-        }
+        napis(hotovo, udaje.ceka ? "Ukončit" : "✓ Hotovo");
         sipka.setVisibility(Float.isNaN(udaje.uhel) ? View.INVISIBLE : View.VISIBLE);
         if (!Float.isNaN(udaje.uhel)) sipka.setRotation(udaje.uhel);
         if (sviti != null && sviti == udaje.blizko) return;

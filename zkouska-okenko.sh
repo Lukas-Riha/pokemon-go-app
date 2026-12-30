@@ -85,15 +85,15 @@ domu; je; zkus "a okénko se po schování zase ukáže" $?
 otevri; sleep 4; node strana.mjs ukoncit; zkus "trasa jde ukončit" $?; adb exec-out screencap -p > snimky/o2-ukonceno.png
 domu; neni; zkus "po ukončení se okénko neukáže" $?; ! sluzba; zkus "a na pozadí po ní nic nezůstane" $?
 otevri; sleep 3; node strana.mjs spustit; domu; je; zkus "v ukončené trase jde pokračovat i s okénkem" $?
-# po posledním Hotovo okénko nezmizí: nabídne další bod, ukončit jde až po zvětšení
+# po posledním Hotovo okénko nezmizí: nabídne Ukončit a plus
 otevri; sleep 3; node strana.mjs 'NavigaceApp.trasa(JSON.stringify({bezi:true,hotovo:7,celkem:8,vibrace:true,stanice:[{id:"zk",obr:"",nazev:"Lampent",kratce:"Lampent",m:-1,la:49.2,lo:16.6,dosah:20,cara:[]}]})),1'; domu; je; jsem 16.6600 49.2400
 set -- $(stred); adb shell input tap $1 $2; sleep 2; set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $(($1+120)) $(($4-75)); sleep 3; adb exec-out screencap -p > snimky/k1-vse-hotovo.png
 je; zkus "po posledním Hotovo okénko zůstane" $?; sluzba; zkus "a trasa na pozadí běží dál" $?
 adb shell dumpsys notification --noredact | grep -q "Všechno hotovo"; zkus "oznámení nabízí další bod" $?
-set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $((($1+$3)/2)) $(($4-75)); sleep 5; vpredu && novy; zkus "Přidat bod v něm otevře okno Nový bod" $?
+set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $(($3-75)) $(($4-75)); sleep 5; vpredu && novy; zkus "plus v něm otevře okno Nový bod" $?
 node strana.mjs 'document.getElementById("sour").value="49.20300, 16.60700",document.getElementById("bPoCeste").click(),1'; sleep 4; ! vpredu && je; zkus "a po přidání je okénko zpátky" $?; adb exec-out screencap -p > snimky/k2-pridano.png
 otevri; sleep 3; node strana.mjs 'NavigaceApp.trasa(JSON.stringify({bezi:true,hotovo:8,celkem:8,stanice:[]})),1'; domu; je; zkus "i po novém schování" $?
-set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $((($1+$3)/2)) $(($2+40)); sleep 2; adb exec-out screencap -p > snimky/k3-zvetsene.png
+adb exec-out screencap -p > snimky/k3-ukoncit.png
 set -- $(ram | grep -oE '[0-9]+'); adb shell input tap $(($1+120)) $(($4-75)); sleep 3; [ -z "$(ram)" ] && ! sluzba; zkus "Ukončit v okénku ho zavře" $?
 otevri; sleep 4; [ "$(node strana.mjs 'document.body.classList.contains("bezi")')" = 'document.body.classList.contains("bezi") -> false' ]; zkus "a mapa trasu ukončí taky" $?
 node strana.mjs 'document.querySelectorAll(".okno.otevrene").forEach(x=>x.classList.remove("otevrene")),1'; node strana.mjs spustit; domu; je; zkus "pak jde zase pokračovat" $?
