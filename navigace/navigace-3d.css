@@ -59,12 +59,12 @@
   #bPostava.nova::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--paper,#fff)}   /* vyšla nová verze aplikace */
   #nAplikace p{margin:0 0 10px;color:var(--tlum);font-size:14px;line-height:1.4}
   #bAplikace{display:grid;place-items:center;min-height:50px;border-radius:13px;background:var(--action);color:var(--action-text);font-weight:700;text-decoration:none}
-  #oslavaCisla{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px;text-align:center;font-size:13px;color:var(--tlum)}
-  #oslavaCisla div{background:var(--plocha2);border-radius:16px;padding:12px 4px}
-  #oslavaCisla b{display:block;font-size:clamp(17px,4.9vw,22px);color:var(--zelena);line-height:1.4;margin-bottom:3px}
-  #oslavaDruhy{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px;margin-top:18px}
-  #oslavaDruhy>div{display:grid;justify-items:center;gap:3px;font-size:13px;color:var(--tlum)}
-  #oslavaDruhy>div>b{font-size:18px;color:var(--text)}
+  .cisla{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px;text-align:center;font-size:13px;color:var(--tlum)}
+  .cisla div{background:var(--plocha2);border-radius:16px;padding:12px 4px}
+  .cisla b{display:block;font-size:clamp(17px,4.9vw,22px);color:var(--zelena);line-height:1.4;margin-bottom:3px}
+  .druhy{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px;margin-top:18px}
+  .druhy>div{display:grid;justify-items:center;gap:3px;font-size:13px;color:var(--tlum)}
+  .druhy>div>b{font-size:18px;color:var(--text)}
   #slava{position:fixed;inset:0;z-index:2200;pointer-events:none;display:none}
   #dalsi{list-style:none;margin:10px 0 0;padding:0}
   #profil{flex:none;padding:10px 2px 8px;font-size:13px}
@@ -157,9 +157,9 @@
   .okno h2 button{font-weight:600}
   #oOslava>div{background:radial-gradient(ellipse at top left,#185653,transparent 65%),var(--plocha)}
   #oOslava h2{color:#ffdc84}
-  #oslavaCisla div{background:#09182ca8;border:1px solid #ffffff26}
-  #oslavaDruhy>div{overflow-wrap:anywhere}
-  #oslavaDruhy .bod{margin-bottom:4px;box-shadow:0 0 0 4px #ffffff14}
+  .cisla div{background:#09182ca8;border:1px solid #ffffff26}
+  .druhy>div{overflow-wrap:anywhere}
+  .druhy .bod{margin-bottom:4px;box-shadow:0 0 0 4px #ffffff14}
   #seznam .uchop,#seznam .jm{min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
   #seznam .uchop{min-width:44px;align-items:center}
   #seznam .jm{overflow-wrap:anywhere}
@@ -191,11 +191,11 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
 #volby{gap:5px}
 #oPostava button.on,.okno button.on{background:var(--action);color:var(--action-text);border-color:var(--action);box-shadow:none}
 #oOslava>div{background:var(--paper)}
-#oOslava h2,#oslavaCisla b{color:var(--accent)}
-#oslavaCisla div,#oslavaDruhy>div{background:var(--well);border-radius:14px}
-#oslavaDruhy{gap:6px;margin-top:10px}
-#oslavaDruhy>div{padding:8px 2px}
-#oslavaDruhy .bod{box-shadow:none}
+#oOslava h2,.cisla b{color:var(--accent)}
+.cisla div,.druhy>div{background:var(--well);border-radius:14px}
+.druhy{gap:6px;margin-top:10px}
+.druhy>div{padding:8px 2px}
+.druhy .bod{box-shadow:none}
 .bod i{background:#173c42;color:white;border:2px solid white}
 #trasy li.ted .jm,#cloud a{color:var(--accent)}
 #seznam li.tazeny,#seznam li.ukazany{background:var(--well)}
@@ -228,3 +228,14 @@ body:has(#mapa.tmava){--paper:#132c36;--well:#203d46;--edge:#527078;--ink:#f0fcf
   #bTrasy{top:8px;left:8px;padding:7px 11px;min-height:40px;font-size:13px}
   #pravo{top:8px;right:8px}#pravo button{width:44px;height:44px}
 }
+/* statistiky procházek */
+#oStat h3{margin:20px 0 8px}#statNic{padding:18px 0;color:var(--tlum)}#statDruhy{margin-top:0}
+#graf{margin-top:12px;height:158px}#graf svg{display:block;fill:none;stroke:none}#graf text{font:12px system-ui,sans-serif;fill:var(--sub)}#graf .hodnota{font-weight:700;fill:var(--ink)}
+#graf .mriz,#graf .zaklad{stroke:var(--edge);stroke-width:1;opacity:.5}#graf .zaklad{opacity:1}#graf .plocha{fill:transparent}#graf g{cursor:pointer;outline:none}
+#graf .sloupec{fill:var(--accent);opacity:.7}#graf .ano .sloupec{opacity:1}#graf .ano .osa{font-weight:700;fill:var(--ink)}#graf g:focus-visible .plocha{stroke:var(--accent)}
+#grafDen{font-size:14px;margin-top:4px;color:var(--ink)}
+#prochazky{margin:0;padding:0;list-style:none}#prochazky li{border-bottom:1px solid var(--edge)}
+#prochazky .hlava{display:flex;gap:12px;align-items:center;width:100%;padding:10px 0;background:none;border:0;box-shadow:none;text-align:left;color:inherit;font:inherit}
+#prochazky .hlava canvas{width:64px;height:64px;flex:none;border-radius:14px;background:var(--well)}
+#prochazky .jm{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}#prochazky b{font-size:15px}#prochazky small{font-size:13px;color:var(--sub)}
+#prochazky .vic{padding-bottom:14px}#prochazky .vic canvas{display:block;width:100%;height:240px;border-radius:14px;background:var(--well)}#prochazky .smazat{width:100%;margin-top:10px;min-height:44px}
